@@ -1863,6 +1863,7 @@ local function finishDelivery(force)
     if economy.isSettled(c, j.paymentId) then
       -- already paid (the save after the payment came, the order's end did not): the order ends now, paid once
       local free = dropOrder(j)
+      M.coop.onJobEnded(j, 'delivered')
       saveCareer()
       syncStorage()
       if free and not c.employment then M.generate() end
@@ -1917,6 +1918,7 @@ local function finishDelivery(force)
   say(string.format('Delivered to %s: %s%d CZK%s%s', j.to.n, j.companyShift and 'held ' or '+', pay, tip > 0 and string.format(' + %d CZK tip', tip) or '',
     late > 0 and string.format(' (%d min late)', late) or '') .. (toDebt > 0 and string.format(', %d CZK to your debt', toDebt) or ''), 8)
   local free = dropOrder(j)
+  M.coop.onJobEnded(j, 'delivered')
   saveCareer()
   syncStorage()
   phoneSound('delivered')
@@ -2381,6 +2383,7 @@ function M.cancel(free, all)
     return
   end
   repeat
+    local j = S.job
     local fee = rules(S.job).cancelFee
     -- a job whose road turned out far longer than planned (cargoEarth/roadfix) goes without a fee
     local waived = S.job.freeCancel == true and not free
@@ -2394,7 +2397,8 @@ function M.cancel(free, all)
       records.broken(S.career)
     end
     say((S.job.kind == 'food' and 'Order cancelled' or 'Job cancelled') .. (free and '.' or (' (-' .. fee .. ' CZK).')))
-    local done = dropOrder(S.job)
+    local done = dropOrder(j)
+    M.coop.onJobEnded(j, 'canceled')
     if waived then free = false end
   until done or not all
   saveCareer()
@@ -2411,9 +2415,11 @@ function M.spoil(peak, ruined)
     -- A company load the manifest doesn't accept as failed stays on board (it was not the current one).
     if cargo.supports(o.job) and o.phase == 'toDelivery' and (not ruined or ruined[o.job])
       and (not o.job.companyShift or employment.failed(S.career, o.job)) then
-      if o.job.haul then clearFreight() end
-      rating.add(S.career, rating.track(o.job), 1)
+      local j = o.job
+      if j.haul then clearFreight() end
+      rating.add(S.career, rating.track(j), 1)
       table.remove(S.orders, i)
+      M.coop.onJobEnded(j, 'failed')
       lost = lost + 1
     end
   end

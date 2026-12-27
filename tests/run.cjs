@@ -93,3 +93,13 @@ run(fs.readFileSync('tests/coop-client.lua', 'utf8'), 'tests/coop-client.lua')
   }
   console.log('Dash phone screen: emissive at ' + stage.emissiveIntensityNits + ' nits')
 }
+
+{
+  const core = fs.readFileSync('mod/cargo_earth/lua/ge/extensions/cargoEarth/core.lua', 'utf8')
+  for (const [needle, label] of [
+    ["M.coop.onJobEnded(j, 'delivered')", 'finishDelivery'],
+    ["M.coop.onJobEnded(j, 'canceled')", 'cancel'],
+    ["M.coop.onJobEnded(j, 'failed')", 'spoil'],
+  ]) if (!core.includes(needle)) throw new Error(`co-op job-close hook missing (${label}): ${needle}`)
+  console.log('Co-op job-end hooks: deliver, cancel and fail notify the board')
+}

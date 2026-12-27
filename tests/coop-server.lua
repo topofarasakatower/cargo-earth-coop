@@ -38,3 +38,73 @@ assert(#st.offers == 2) -- unchanged after rejected publish
 local k1, k2, k3 = CE.playerKey('Alice', '10.0.0.1'), CE.playerKey('Bob', '10.0.0.1'), CE.playerKey('Alice', '10.0.0.1')
 assert(k1 == k3 and k1 ~= k2 and #k1 == 8 and not k1:find('10.0.0.1', 1, true))
 print('coop-server task2 ok')
+
+-- claim / close / sweep
+local s2 = CE.newState('srv2')
+CE.publish(s2, 'kA', 'Alice', { offer(1), offer(2) }, 1000, cfg)   -- boards 1, 2
+local ok, job = CE.claim(s2, 'kB', 'Bob', '1', 1010, cfg)
+assert(ok == true and job.id == 'j1' and job.pay == 101)
+local own = s2.offers[1]
+assert(own.state == 'claimed' and own.claimedBy == 'kB' and own.claimedByName == 'Bob' and own.claimedAt == 1010)
+-- second claimer loses
+local ok2, err2 = CE.claim(s2, 'kA', 'Alice', '1', 1011, cfg)
+assert(ok2 == nil and err2 == 'taken')
+-- same claimer retry is idempotent and gets the job again
+local ok3, job3 = CE.claim(s2, 'kB', 'Bob', '1', 1012, cfg)
+assert(ok3 == true and job3.id == 'j1')
+-- gone
+local okG, errG = CE.claim(s2, 'kB', 'Bob', '999', 1013, cfg)
+assert(okG == nil and errG == 'gone')
+-- expired open offer is removed on claim attempt
+local s3 = CE.newState('srv3')
+CE.publish(s3, 'kA', 'Alice', { offer(1) }, 1000, cfg)  -- expires 1600
+local okE, errE = CE.claim(s3, 'kB', 'Bob', '1', 1601, cfg)
+assert(okE == nil and errE == 'expired' and #s3.offers == 0)
+-- numeric boardId accepted
+local s3b = CE.newState('srv3b')
+CE.publish(s3b, 'kA', 'Alice', { offer(1) }, 1000, cfg)
+assert(CE.claim(s3b, 'kB', 'Bob', 1, 1010, cfg) == true)
+
+-- close: not yours
+local s4 = CE.newState('srv4')
+CE.publish(s4, 'kA', 'Alice', { offer(1), offer(2) }, 1000, cfg)
+CE.claim(s4, 'kB', 'Bob', '1', 1010, cfg)
+assert(select(2, CE.close(s4, 'kA', '1', 'delivered', 1020, cfg)) == 'not_yours')
+-- close canceled reopens with refreshed TTL and keeps job
+assert(CE.close(s4, 'kB', '1', 'canceled', 1030, cfg) == true)
+local o1 = s4.offers[1]
+assert(o1.state == 'open' and o1.claimedBy == nil and o1.expiresAt == 1630 and o1.job.id == 'j1')
+-- close delivered removes; closing again is an idempotent no-op
+CE.claim(s4, 'kA', 'Alice', '1', 1040, cfg)
+assert(CE.close(s4, 'kA', '1', 'delivered', 1050, cfg) == true)
+assert(#s4.offers == 1 and s4.offers[1].boardId == '2')
+assert(CE.close(s4, 'kA', '1', 'delivered', 1051, cfg) == true)
+assert(CE.close(s4, 'kA', '999', 'failed', 1052, cfg) == true)
+-- failed also removes
+CE.claim(s4, 'kB', 'Bob', '2', 1060, cfg)
+assert(CE.close(s4, 'kB', '2', 'failed', 1070, cfg) == true)
+assert(#s4.offers == 0)
+
+-- sweep: remove expired open, keep fresh claimed, release offline claims past TTL
+local s5 = CE.newState('srv5')
+CE.publish(s5, 'kA', 'Alice', { offer(1), offer(2), offer(3) }, 1000, cfg) -- expires 1600
+CE.claim(s5, 'kB', 'Bob', '1', 1010, cfg)
+CE.claim(s5, 'kC', 'Cara', '2', 1010, cfg)
+local changed = CE.sweep(s5, 1601, cfg, { kB = 500, kC = 1600 })
+assert(changed == true)
+local left = {}
+for _, o in ipairs(s5.offers) do left[o.boardId] = o end
+assert(left['3'] == nil and left['1'] ~= nil and left['2'] ~= nil)
+-- later Bob goes past offline TTL
+assert(CE.sweep(s5, 2301, cfg, { kB = 500, kC = 1600 }) == true)
+left = {}
+for _, o in ipairs(s5.offers) do left[o.boardId] = o end
+assert(left['1'] == nil and left['2'] ~= nil)
+-- Cara reconnects: offlineSince cleared -> claim kept
+assert(CE.sweep(s5, 5000, cfg, {}) == false and #s5.offers == 1)
+-- sweep without claims: all open expired removed
+local s6 = CE.newState('srv6')
+CE.publish(s6, 'kA', 'Alice', { offer(1) }, 1000, cfg)
+assert(CE.sweep(s6, 1500, cfg, {}) == false)
+assert(CE.sweep(s6, 1700, cfg, {}) == true and #s6.offers == 0)
+print('coop-server task3 ok')

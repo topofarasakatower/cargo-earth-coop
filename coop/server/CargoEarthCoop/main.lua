@@ -64,6 +64,60 @@ function CE.playerKey(name, ip)
   return string.format('%08x', h)
 end
 
+local function findOffer(st, boardId)
+  local id = tostring(boardId)
+  for i, o in ipairs(st.offers) do if o.boardId == id then return i, o end end
+end
+
+local function removeAt(st, i)
+  table.remove(st.offers, i)
+  st.rev = st.rev + 1
+end
+
+function CE.claim(st, key, name, boardId, now, cfg)
+  local i, o = findOffer(st, boardId)
+  if not o then return nil, 'gone' end
+  if o.state == 'claimed' then
+    if o.claimedBy == key then return true, o.job end
+    return nil, 'taken'
+  end
+  if now > o.expiresAt then removeAt(st, i); return nil, 'expired' end
+  o.state, o.claimedBy, o.claimedByName, o.claimedAt = 'claimed', key, name, now
+  st.rev = st.rev + 1
+  return true, o.job
+end
+
+function CE.close(st, key, boardId, outcome, now, cfg)
+  local i, o = findOffer(st, boardId)
+  if not o then return true end
+  if o.claimedBy ~= key then return nil, 'not_yours' end
+  if outcome == 'canceled' then
+    o.state, o.claimedBy, o.claimedByName, o.claimedAt = 'open', nil, nil, nil
+    o.expiresAt = now + cfg.offerTtlSeconds
+    st.rev = st.rev + 1
+    return true
+  end
+  removeAt(st, i)
+  return true
+end
+
+function CE.sweep(st, now, cfg, offlineSince)
+  offlineSince = offlineSince or {}
+  local changed = false
+  for i = #st.offers, 1, -1 do
+    local o = st.offers[i]
+    local drop = false
+    if o.state == 'open' then
+      drop = now > o.expiresAt
+    else
+      local off = offlineSince[o.claimedBy]
+      drop = off ~= nil and (now - off) >= cfg.claimOfflineTtlSeconds
+    end
+    if drop then table.remove(st.offers, i); st.rev = st.rev + 1; changed = true end
+  end
+  return changed
+end
+
 _G.CE = CE
 if rawget(_G, 'MP') and rawget(_G, 'MP').RegisterEvent and rawget(_G, 'Util') then
   -- CE.install(MP, Util) is added with the BeamMP wiring task

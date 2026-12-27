@@ -1,0 +1,71 @@
+-- Cargo Earth Co-op: pure helpers for turning a local offer into a shared board descriptor.
+local P = {}
+
+-- Deep copy containing only plain JSON-safe data: tables with string/number keys and
+-- boolean/number/string leaves. Functions, userdata, threads, cycles and other keys are dropped.
+function P.sanitize(v, seen)
+  local t = type(v)
+  if t == 'nil' or t == 'boolean' or t == 'number' or t == 'string' then return v end
+  if t ~= 'table' then return nil end
+  seen = seen or {}
+  if seen[v] then return nil end
+  seen[v] = true
+  local out = {}
+  for k, val in pairs(v) do
+    local kt = type(k)
+    if kt == 'string' or kt == 'number' then
+      local c = P.sanitize(val, seen)
+      if c ~= nil then out[k] = c end
+    end
+  end
+  seen[v] = nil
+  return out
+end
+
+local function validPoint(p)
+  return type(p) == 'table' and type(p.g) == 'table' and type(p.g[1]) == 'number' and type(p.g[2]) == 'number'
+end
+
+-- Builds the shared board descriptor for a local courier/trucking offer.
+function P.descriptor(mode, job)
+  if type(job) ~= 'table' then return nil, 'bad_job' end
+  local kind
+  if mode == 'courier' then kind = 'courier' elseif mode == 'trucking' then kind = 'trucking' else return nil, 'bad_job' end
+  if not validPoint(job.from) or not validPoint(job.to) then return nil, 'bad_job' end
+  local clean = P.sanitize(job)
+  clean.coop = nil
+  clean.paymentId = nil
+  clean.startedAt = nil
+  local title = tostring(clean.cargoName or clean.cargo or 'Job')
+  local reqs
+  if kind == 'courier' then reqs = 'Any car'
+  else reqs = 'Truck' .. (clean.trailer and (' / ' .. tostring(clean.trailer)) or '') end
+  return {
+    kind = kind,
+    convoyable = true,
+    summary = {
+      title = title,
+      cargoLabel = tostring(clean.cargoName or clean.cargo or ''),
+      from = { lat = clean.from.g[1], lon = clean.from.g[2], name = tostring(clean.from.n or '') },
+      to = { lat = clean.to.g[1], lon = clean.to.g[2], name = tostring(clean.to.n or '') },
+      pay = tonumber(clean.pay) or 0,
+      distanceKm = tonumber(clean.km) or 0,
+      requirements = reqs,
+    },
+    job = clean,
+  }
+end
+
+-- Turns the job payload received from the board into a fresh local job for takeJob.
+function P.claimJob(boardId, job)
+  if type(job) ~= 'table' then return nil end
+  local copy = P.sanitize(job)
+  if not copy or not validPoint(copy.from) or not validPoint(copy.to) then return nil end
+  copy.id = tostring(copy.id or 'coop') .. ':coop:' .. tostring(boardId)
+  copy.coop = { boardId = tostring(boardId) }
+  copy.paymentId = nil
+  copy.startedAt = nil
+  return copy
+end
+
+return P

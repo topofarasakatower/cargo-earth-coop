@@ -78,6 +78,8 @@ run(fs.readFileSync('tests/dealers.lua', 'utf8'), 'tests/dealers.lua')
 run(fs.readFileSync('tests/usedsale.lua', 'utf8'), 'tests/usedsale.lua')
 run(fs.readFileSync('tests/phonemap.lua', 'utf8'), 'tests/phonemap.lua')
 run(fs.readFileSync('tests/review-fixes.lua', 'utf8'), 'tests/review-fixes.lua')
+run(`CARGO_EARTH_ROOT = ${JSON.stringify(base)}`, 'test-root')
+run(fs.readFileSync('tests/coop-server.lua', 'utf8'), 'tests/coop-server.lua')
 {
   // The dash phone screen must be lit like the game's own screens: the page only as the emissive map (as base colour
   // too, the cabin light shaded it grey and washed out) at a fixed brightness in nits.

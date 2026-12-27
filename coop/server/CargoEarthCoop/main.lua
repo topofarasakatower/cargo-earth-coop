@@ -164,8 +164,200 @@ function CE.saveState(fs, path, st, encode)
   return true
 end
 
+local function newServerId()
+  local t = {}
+  for i = 1, 8 do t[i] = string.format('%x', math.random(0, 15)) end
+  return table.concat(t)
+end
+
+local function ipOf(mp, pid)
+  if type(mp.GetPlayerIdentifiers) ~= 'function' then return nil end
+  local ok, ids = pcall(mp.GetPlayerIdentifiers, pid)
+  if ok and type(ids) == 'table' and type(ids.ip) == 'string' then return ids.ip end
+  return nil
+end
+
+local function nameOf(mp, pid)
+  if type(mp.GetPlayerName) ~= 'function' then return 'Player' end
+  local ok, n = pcall(mp.GetPlayerName, pid)
+  if ok and type(n) == 'string' and n ~= '' then return n end
+  return 'Player'
+end
+
+function CE.newRuntime(env)
+  local cfg = {}
+  for k, v in pairs(CE.config) do cfg[k] = v end
+  if type(env.config) == 'table' then for k, v in pairs(env.config) do cfg[k] = v end end
+  local rt = { env = env, config = cfg, sessions = {}, offlineSince = {}, state = nil }
+  rt.fs = env.fs or CE.defaultFs()
+  rt.nowFn = env.now or os.time
+  rt.path = env.statePath or cfg.stateFile
+  rt.log = env.log or print
+  rt.mp, rt.util = env.mp, env.util
+  return setmetatable(rt, { __index = CE.runtime })
+end
+
+CE.runtime = {}
+
+function CE.runtime:decode(data)
+  if type(data) == 'string' then
+    local ok, m = pcall(self.util.JsonDecode, data)
+    if ok and type(m) == 'table' then return m end
+    return nil
+  end
+  if type(data) == 'table' then return data end
+  return nil
+end
+
+function CE.runtime:persist()
+  local ok, err = CE.saveState(self.fs, self.path, self.state, self.util.JsonEncode)
+  if not ok then self.log('[CargoEarthCoop] could not save state: ' .. tostring(err)) end
+  return ok
+end
+
+function CE.runtime:boot()
+  if self.state then return true end
+  local st, src = CE.loadState(self.fs, self.path, self.util.JsonDecode)
+  if st then
+    self.state = st
+    if src == 'bak' then
+      self.log('[CargoEarthCoop] state.json unreadable; restored from state.json.bak')
+      self:persist()
+    end
+    return true
+  end
+  if self.fs.read(self.path) ~= nil or self.fs.read(self.path .. '.bak') ~= nil then
+    self.log('[CargoEarthCoop] state files unreadable; starting with an empty board')
+  end
+  self.state = CE.newState(newServerId())
+  self:persist()
+  return true
+end
+
+function CE.runtime:send(pid, event, payload)
+  pcall(self.mp.TriggerClientEvent, pid, event, self.util.JsonEncode(payload))
+end
+
+function CE.runtime:onlineList()
+  local seen, list = {}, {}
+  for _, s in pairs(self.sessions) do
+    if not seen[s.key] then seen[s.key] = true; list[#list + 1] = { key = s.key, name = s.name } end
+  end
+  table.sort(list, function(a, b) if a.key == b.key then return a.name < b.name end return a.key < b.key end)
+  return list
+end
+
+function CE.runtime:broadcastBoard()
+  local msg = { rev = self.state.rev, board = CE.summaryView(self.state), online = self:onlineList() }
+  for pid in pairs(self.sessions) do self:send(pid, 'ceCoopBoard', msg) end
+end
+
+function CE.runtime:hasSessionKey(key)
+  for _, s in pairs(self.sessions) do if s.key == key then return true end end
+  return false
+end
+
+function CE.runtime:onHello(pid, data)
+  local msg = self:decode(data); if not msg then return end
+  local cfg = self.config
+  if msg.proto ~= cfg.proto or msg.addon ~= cfg.addon then
+    self:send(pid, 'ceCoopRefused', { reason = 'version' })
+    return
+  end
+  local name = nameOf(self.mp, pid)
+  local key = CE.playerKey(name, ipOf(self.mp, pid))
+  self.sessions[pid] = { key = key, name = name }
+  self.offlineSince[key] = nil
+  local st = self.state
+  self:send(pid, 'ceCoopWelcome', { proto = cfg.proto, serverId = st.serverId, playerKey = key,
+    rev = st.rev, board = CE.summaryView(st), online = self:onlineList(),
+    config = { offerTtlSeconds = cfg.offerTtlSeconds, maxOffersPerPublisher = cfg.maxOffersPerPublisher } })
+  self:broadcastBoard()
+end
+
+function CE.runtime:onBoardPublish(pid, data)
+  local s = self.sessions[pid]; if not s then return end
+  local msg = self:decode(data); if not msg or type(msg.offers) ~= 'table' then return end
+  local okEnc, enc = pcall(self.util.JsonEncode, msg)
+  if okEnc and type(enc) == 'string' and #enc > self.config.maxPublishBytes then
+    self:send(pid, 'ceCoopBoardError', { err = 'too_large' })
+    return
+  end
+  local ok, err = CE.publish(self.state, s.key, s.name, msg.offers, self.nowFn(), self.config)
+  if not ok then self:send(pid, 'ceCoopBoardError', { err = err or 'bad_request' }); return end
+  self:persist()
+  self:broadcastBoard()
+end
+
+function CE.runtime:onBoardClaim(pid, data)
+  local s = self.sessions[pid]; if not s then return end
+  local msg = self:decode(data); if not msg then return end
+  local id = tostring(msg.boardId)
+  local before = self.state.rev
+  local ok, res = CE.claim(self.state, s.key, s.name, id, self.nowFn(), self.config)
+  if ok then
+    self:send(pid, 'ceCoopClaimResult', { boardId = id, ok = true, job = res })
+    self:persist()
+    self:broadcastBoard()
+  else
+    self:send(pid, 'ceCoopClaimResult', { boardId = id, ok = false, err = res })
+    if self.state.rev ~= before then self:persist(); self:broadcastBoard() end
+  end
+end
+
+function CE.runtime:onBoardClose(pid, data)
+  local s = self.sessions[pid]; if not s then return end
+  local msg = self:decode(data); if not msg then return end
+  local outcome = msg.outcome
+  if outcome ~= 'delivered' and outcome ~= 'canceled' and outcome ~= 'failed' then return end
+  local before = self.state.rev
+  local ok = CE.close(self.state, s.key, msg.boardId, outcome, self.nowFn(), self.config)
+  if ok and self.state.rev ~= before then self:persist(); self:broadcastBoard() end
+end
+
+function CE.runtime:onDisconnect(pid)
+  local s = self.sessions[pid]; if not s then return end
+  self.sessions[pid] = nil
+  if not self:hasSessionKey(s.key) then self.offlineSince[s.key] = self.nowFn() end
+  self:broadcastBoard()
+end
+
+function CE.runtime:onSweep()
+  if CE.sweep(self.state, self.nowFn(), self.config, self.offlineSince) then
+    self:persist()
+    self:broadcastBoard()
+  end
+end
+
+local active = nil
+
+function CE_onHello(pid, data) if active then active:onHello(pid, data) end end
+function CE_onBoardPublish(pid, data) if active then active:onBoardPublish(pid, data) end end
+function CE_onBoardClaim(pid, data) if active then active:onBoardClaim(pid, data) end end
+function CE_onBoardClose(pid, data) if active then active:onBoardClose(pid, data) end end
+function CE_onDisconnect(pid) if active then active:onDisconnect(pid) end end
+function CE_onSweep() if active then active:onSweep() end end
+
+function CE.install(MP, Util, opts)
+  opts = opts or {}
+  math.randomseed(os.time())
+  local rt = CE.newRuntime({ mp = MP, util = Util, fs = opts.fs or CE.defaultFs(),
+    now = opts.now or os.time, statePath = opts.statePath or CE.config.stateFile,
+    log = opts.log or print, config = opts.config })
+  active = rt
+  rt:boot()
+  MP.RegisterEvent('ceCoopHello', 'CE_onHello')
+  MP.RegisterEvent('ceCoopBoardPublish', 'CE_onBoardPublish')
+  MP.RegisterEvent('ceCoopBoardClaim', 'CE_onBoardClaim')
+  MP.RegisterEvent('ceCoopBoardClose', 'CE_onBoardClose')
+  MP.RegisterEvent('onPlayerDisconnect', 'CE_onDisconnect')
+  MP.RegisterEvent('ceCoopSweep', 'CE_onSweep')
+  if MP.CreateEventTimer then MP.CreateEventTimer('ceCoopSweep', rt.config.sweepIntervalMs) end
+  return rt
+end
+
 _G.CE = CE
 if rawget(_G, 'MP') and rawget(_G, 'MP').RegisterEvent and rawget(_G, 'Util') then
-  -- CE.install(MP, Util) is added with the BeamMP wiring task
+  CE.install(MP, Util)
 end
 return CE

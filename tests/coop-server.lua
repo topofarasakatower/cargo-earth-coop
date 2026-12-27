@@ -153,3 +153,84 @@ assert(l4 == nil)
 local badfs = memfs(); badfs.write = function() return false end
 assert(CE.saveState(badfs, 'p/state.json', st2, enc) == false)
 print('coop-server task4 ok')
+
+-- runtime: sessions, hello/welcome/refusal, publish, claim, close, disconnect, sweep, size cap
+local function fakeMP()
+  local mp = { sent = {}, names = { [1] = 'Alice', [2] = 'Bob' }, ips = { [1] = '10.0.0.1', [2] = '10.0.0.1' } }
+  function mp.GetPlayerName(pid) return mp.names[pid] end
+  function mp.GetPlayerIdentifiers(pid) return { ip = mp.ips[pid] } end
+  function mp.TriggerClientEvent(pid, event, data) mp.sent[#mp.sent + 1] = { pid = pid, event = event, data = data } end
+  return mp
+end
+local fakeUtil = {
+  JsonDecode = function(d) return d end,
+  JsonEncode = function(t) if type(t) == 'table' and t.schema then return 'STATE' end return t end,
+}
+local fsm = memfs(); local now = 1000; local mp = fakeMP()
+local rt = CE.newRuntime({ mp = mp, util = fakeUtil, fs = fsm, now = function() return now end,
+  statePath = 'st.json', log = function() end })
+assert(rt:boot() == true and fsm.files['st.json'] ~= nil)
+-- wrong version refused
+rt:onHello(1, { proto = 1, addon = 'wrong' })
+assert(mp.sent[#mp.sent].event == 'ceCoopRefused' and mp.sent[#mp.sent].data.reason == 'version')
+-- hello welcome
+mp.sent = {}
+rt:onHello(1, { proto = 1, addon = '0.15.0-coop.1' })
+local w
+for _, m in ipairs(mp.sent) do if m.event == 'ceCoopWelcome' then w = m end end
+assert(w and w.pid == 1 and w.data.playerKey == CE.playerKey('Alice', '10.0.0.1'))
+assert(w.data.online[1].name == 'Alice' and #w.data.board == 0 and w.data.config.offerTtlSeconds == 600)
+rt:onHello(2, { proto = 1, addon = '0.15.0-coop.1' })
+-- publish by Alice (pid 1) broadcasts to both
+mp.sent = {}
+local desc = { kind = 'courier', convoyable = true, summary = { title = 'Order', pay = 100 }, job = { id = 'j1', kind = 'food' } }
+rt:onBoardPublish(1, { offers = { desc } })
+assert(#mp.sent == 2)
+local board
+for _, m in ipairs(mp.sent) do if m.event == 'ceCoopBoard' and m.pid == 2 then board = m.data end end
+assert(board and board.board[1].boardId == '1' and board.board[1].job == nil and board.rev == 1)
+-- unknown session ignored
+mp.sent = {}
+rt:onBoardPublish(99, { offers = { desc } })
+assert(#mp.sent == 0)
+-- Bob claims
+mp.sent = {}
+rt:onBoardClaim(2, { boardId = '1' })
+local res
+for _, m in ipairs(mp.sent) do if m.event == 'ceCoopClaimResult' then res = m end end
+assert(res and res.pid == 2 and res.data.ok == true and res.data.job.id == 'j1')
+-- Alice's second claim attempt gets taken
+rt:onBoardClaim(1, { boardId = '1' })
+local last = mp.sent[#mp.sent]
+assert(last.event == 'ceCoopClaimResult' and last.pid == 1 and last.data.ok == false and last.data.err == 'taken')
+-- Bob delivers: board empties
+mp.sent = {}
+rt:onBoardClose(2, { boardId = '1', outcome = 'delivered' })
+assert(#mp.sent == 2 and mp.sent[#mp.sent].event == 'ceCoopBoard' and #mp.sent[#mp.sent].data.board == 0)
+-- publish again, Bob claims, disconnects, sweep after TTL removes claim and broadcasts
+rt:onBoardPublish(1, { offers = { desc } })
+rt:onBoardClaim(2, { boardId = '2' })
+rt:onDisconnect(2); now = 1000 + 1801
+mp.sent = {}
+rt:onSweep()
+assert(#mp.sent == 1 and mp.sent[1].event == 'ceCoopBoard' and mp.sent[1].pid == 1 and #mp.sent[1].data.board == 0)
+-- rejoin clears offlineSince and offers work again
+now = 5000
+rt:onHello(2, { proto = 1, addon = '0.15.0-coop.1' })
+rt:onBoardPublish(1, { offers = { desc } })
+rt:onBoardClaim(2, { boardId = '3' })
+now = 5000 + 1801
+mp.sent = {}
+rt:onSweep()
+assert(#mp.sent == 0) -- Bob online again, claim kept (broadcast only when changed)
+-- too-large publish gets ceCoopBoardError
+local rt2 = CE.newRuntime({ mp = mp, util = { JsonEncode = function(t) if t.big then return string.rep('x', 70000) end return t end, JsonDecode = function(d) return d end },
+  fs = memfs(), now = function() return 1 end, statePath = 'x.json', log = function() end })
+rt2:boot(); rt2:onHello(1, { proto = 1, addon = '0.15.0-coop.1' }); mp.sent = {}
+rt2:onBoardPublish(1, { big = true, offers = {} })
+assert(mp.sent[#mp.sent].event == 'ceCoopBoardError' and mp.sent[#mp.sent].data.err == 'too_large')
+-- bad descriptor reported back
+mp.sent = {}
+rt2:onBoardPublish(1, { offers = { { kind = '' } } })
+assert(mp.sent[#mp.sent].event == 'ceCoopBoardError' and mp.sent[#mp.sent].data.err == 'bad_descriptor')
+print('coop-server task5 ok')

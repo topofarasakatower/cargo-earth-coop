@@ -29,3 +29,105 @@ local a = { 1, 2, fn = function() end }; a.self = a
 local s = P.sanitize(a)
 assert(s[1] == 1 and s[2] == 2 and s.fn == nil and s.self == nil)
 print('coop-client task6 ok')
+
+-- Task 7: client session handshake, board, publish, claim, close
+local sent = {}
+local handlers = {}
+local jsonNext, jsonMap = 0, {}
+_G.jsonEncode = function(t)
+  jsonNext = jsonNext + 1
+  local key = 'json:' .. jsonNext
+  jsonMap[key] = t
+  return key
+end
+_G.jsonDecode = function(s)
+  if type(s) == 'string' and jsonMap[s] then return jsonMap[s] end
+  return s
+end
+_G.TriggerServerEvent = function(name, data)
+  sent[#sent + 1] = { name = name, data = _G.jsonDecode(data) }
+end
+_G.AddEventHandler = function(name, fn, tag) handlers[name] = fn end
+_G.RemoveEventHandler = function() end
+local coop = require('cargoEarth/coop')
+local generated, taken, takeOk = 0, {}, true
+local fakeCore = { generate = function() generated = generated + 1 end,
+  takeJob = function(j) taken[#taken + 1] = j; return takeOk end }
+local fakeS = { mode = 'courier', job = nil, orders = { { job = {} } },
+  offers = { { id = 'a', cargoName = 'Pie', from = { n = 'R', g = { 50, 14 } }, to = { n = 'C', g = { 50.1, 14.1 } }, km = 1, pay = 90 } } }
+coop.setup(fakeCore, fakeS, { inOwnCar = function() return true end })
+assert(coop.active() == false and coop.phoneState() == nil)
+coop.tick(1)
+assert(coop.phoneState() ~= nil and coop.phoneState().status == 'unavailable')
+assert(#sent == 0)
+coop.onWorldReady()
+coop.tick(1)
+assert(#sent == 1 and sent[1].name == 'ceCoopHello' and sent[1].data.proto == 1 and sent[1].data.addon == '0.15.0-coop.1')
+coop.tick(2)
+assert(#sent == 1)
+-- welcome
+handlers['ceCoopWelcome']({ proto = 1, serverId = 's1', playerKey = 'kA', rev = 3, board = {}, online = { { key = 'kA', name = 'Alice' } }, config = {} })
+assert(coop.active() == true and coop.phoneState().status == 'active')
+-- publish
+coop.phoneTick()
+assert(generated == 1 and sent[#sent].name == 'ceCoopBoardPublish' and sent[#sent].data.offers[1].kind == 'courier')
+assert(sent[#sent].data.offers[1].job.fn == nil and sent[#sent].data.offers[1].job.coop == nil)
+assert(fakeS.orders[1].job.coop == nil)
+sent = {}
+-- board update from server
+handlers['ceCoopBoard']({ rev = 4, board = { { boardId = '9', kind = 'courier', convoyable = true, publishedBy = 'kB', publishedByName = 'Bob', state = 'open', summary = { title = 'Parcel', pay = 120 } } }, online = { { key = 'kB', name = 'Bob' } } })
+local ps = coop.phoneState()
+assert(#ps.offers == 1 and ps.offers[1].boardId == '9' and ps.offers[1].publisher == 'Bob' and ps.offers[1].mine == false)
+-- stale board ignored
+handlers['ceCoopBoard']({ rev = 2, board = {}, online = {} })
+assert(#coop.phoneState().offers == 1)
+-- claim success injects job
+assert(coop.take('9') == true)
+assert(sent[#sent].name == 'ceCoopBoardClaim' and sent[#sent].data.boardId == '9')
+assert(coop.take('9') == false)
+handlers['ceCoopClaimResult']({ boardId = '9', ok = true, job = { id = 'j', kind = 'food', from = { n = 'R', g = { 50, 14 } }, to = { n = 'C', g = { 50.1, 14.1 } }, km = 1, pay = 120 } })
+assert(#taken == 1 and taken[1].id == 'j:coop:9' and taken[1].coop.boardId == '9' and taken[1].pay == 120)
+-- claim rejected shows notice
+handlers['ceCoopBoard']({ rev = 5, board = { { boardId = '10', kind = 'courier', publishedBy = 'kB', publishedByName = 'Bob', state = 'open', summary = {} } }, online = {} })
+coop.take('10')
+handlers['ceCoopClaimResult']({ boardId = '10', ok = false, err = 'taken' })
+assert(coop.phoneState().notice:find('already taken'))
+assert(#taken == 1)
+-- failed injection closes the offer
+takeOk = false
+handlers['ceCoopBoard']({ rev = 6, board = { { boardId = '11', kind = 'courier', publishedBy = 'kB', publishedByName = 'Bob', state = 'open', summary = {} } }, online = {} })
+coop.take('11')
+sent = {}
+handlers['ceCoopClaimResult']({ boardId = '11', ok = true, job = { id = 'j2', from = { n = 'R', g = { 50, 14 } }, to = { n = 'C', g = { 50.1, 14.1 } } } })
+assert(sent[#sent].name == 'ceCoopBoardClose' and sent[#sent].data.outcome == 'failed')
+takeOk = true
+-- close once on job end
+local job = { id = 'x', coop = { boardId = '9' } }
+sent = {}
+coop.onJobEnded(job, 'delivered')
+coop.onJobEnded(job, 'delivered')
+assert(#sent == 1 and sent[1].name == 'ceCoopBoardClose' and sent[1].data.outcome == 'delivered')
+sent = {}
+coop.onJobEnded({ id = 'plain' }, 'delivered')
+assert(#sent == 0)
+-- refusal
+coop.reset()
+sent = {}
+handlers['ceCoopRefused']({ reason = 'version' })
+assert(coop.active() == false and coop.phoneState().status == 'outdated')
+coop.onWorldReady()
+coop.tick(50)
+assert(#sent == 0)
+-- welcome reconciles expired job
+coop.reset()
+fakeS.orders = { { job = { id = 'old', coop = { boardId = '5' } } } }
+handlers['ceCoopWelcome']({ proto = 1, serverId = 's1', playerKey = 'kA', rev = 7, board = {}, online = {}, config = {} })
+assert(fakeS.orders[1].job.coop.expired == true)
+assert(fakeS.orders[1].job.pay == nil)
+-- strict no-op without BeamMP
+_G.TriggerServerEvent = nil
+_G.AddEventHandler = nil
+coop.reset()
+coop.tick(1)
+assert(coop.active() == false and coop.phoneState() == nil)
+print('coop-client task7 ok')

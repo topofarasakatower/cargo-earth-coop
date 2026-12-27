@@ -49,6 +49,7 @@ _G.TriggerServerEvent = function(name, data)
 end
 _G.AddEventHandler = function(name, fn, tag) handlers[name] = fn end
 _G.RemoveEventHandler = function() end
+package.loaded['cargoEarth/coop'] = nil   -- earlier suite tests may have loaded core and its coop instance
 local coop = require('cargoEarth/coop')
 local generated, taken, takeOk = 0, {}, true
 local fakeCore = { generate = function() generated = generated + 1 end,
@@ -131,3 +132,12 @@ coop.reset()
 coop.tick(1)
 assert(coop.active() == false and coop.phoneState() == nil)
 print('coop-client task7 ok')
+
+-- Task 8: real core wires coop without BeamMP
+_G.TriggerServerEvent = nil
+_G.AddEventHandler = nil
+local core = require('cargoEarth/core')
+assert(core.VERSION == '0.15.0-coop.1')
+assert(type(core.takeJob) == 'function')
+pcall(core.onUpdate, 0.016, 0.016)
+print('coop-client task8 ok')

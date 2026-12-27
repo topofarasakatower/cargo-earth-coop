@@ -5,7 +5,7 @@
 -- Everything is clicked on the phone (the UI app): orders, the garage and the settings. The debug window opens from
 -- the phone's settings (or the console: extensions.cargoEarth_core.toggleWindow()). No key bindings.
 local M = {}
-M.VERSION = '0.14.0'      -- the mod's version (package.json has the same; the support report shows it)
+M.VERSION = '0.15.0-coop.1'      -- the mod's version (package.json has the same; the support report shows it)
 M.CAMERAS_PAUSED = true  -- temporarily suspended: no downloads, alerts, fines or lost stars
 M.dependencies = { 'ui_imgui' }
 
@@ -43,6 +43,7 @@ local borders = require('cargoEarth/borders')
 local uiLayout = require('cargoEarth/layout')
 local currency = require('cargoEarth/currency')
 local dash = require('cargoEarth/dash')
+M.coop = require('cargoEarth/coop')
 
 local DATA_DIR = '/lua/ge/extensions/cargoEarth/data/'
 local CONFIG = '/settings/cargoEarth/config.json'
@@ -1536,6 +1537,13 @@ end
 
 function M.take(i) takeJob(S.offers[i]) end
 
+-- co-op: take a job supplied by the shared board (true when it was added to S.orders)
+function M.takeJob(j)
+  local n = #S.orders
+  takeJob(j)
+  return #S.orders > n
+end
+
 local function finishPickup()
   local j = S.job
   if j.bus then
@@ -2718,6 +2726,7 @@ M.stopInfo = stopInfo
 local function phoneTick()
   local ph = S.phone
   if not ph.online or S.parts or S.career.employment or S.trailerOffersWait then return end
+  if M.coop.active() then M.coop.phoneTick() return end
   if S.job and (S.mode ~= 'courier' or #S.orders >= maxOrders()) then return end
   if not garage.inOwnCar(M.G, S.career.garage) then ph.incoming = nil return end
   if ph.incoming then
@@ -7243,10 +7252,12 @@ M.UPDATE_PENDING_S = 5     -- the helper still waits for GitHub (update.checking
 M.UPDATE_PENDING_TRIES = 6 -- at most this many times (GitHub's own timeout is 20 s)
 M.RELEASES = 'https://github.com/themazzy/cargo-earth/releases'
 
--- '0.10.2' newer than '0.9.3'? Plain release numbers only; anything else is never newer.
+-- '0.10.2' newer than '0.9.3'? Plain release numbers only (a co-op build's '-coop.N' suffix compares by its base
+-- release); anything else is never newer.
 function M.versionNewer(latest, current)
   local function parts(v)
-    local a, b, c = tostring(v or ''):match('^v?(%d+)%.(%d+)%.?(%d*)$')
+    local s = tostring(v or ''):gsub('%-coop%.%d+$', '')
+    local a, b, c = s:match('^v?(%d+)%.(%d+)%.?(%d*)$')
     if not a then return nil end
     return { tonumber(a), tonumber(b), tonumber(c) or 0 }
   end
@@ -8312,6 +8323,7 @@ function M.guard(key, fn, ...)
 end
 
 function M.onUpdate(dtReal, dtSim)
+  M.coop.tick(dtReal)
   if M.G.fadeTick then pcall(M.G.fadeTick, dtReal) end   -- a repair's black screen always goes again
   if M.G.pumpTick then pcall(M.G.pumpTick, dtReal) end   -- a game pump's refuel that heard nothing back says so
   require('cargoEarth/damage').tick(dtReal)
@@ -8518,6 +8530,7 @@ function M.onBeamNGEarthWorldReady()
   if okL and placed == 'added' then say('Cargo Earth phone added.', 8)
   elseif not okL then log('W', 'cargoEarth', 'layout: ' .. tostring(placed)) end
   if not M.chosen() then return end
+  M.coop.onWorldReady()
   S.inCareerWorld = true
   if not S.job then M.generate() end
   if S.job then gpsToTarget() end
@@ -8663,7 +8676,10 @@ function M.onExtensionUnloaded()
   if not S.pendingCareer and S.career.savedAt then saveCareer(true) end
   trailers.remove()
   trailers.clearPool()   -- your own trailers that are out (the save says where they stand)
+  M.coop.reset()
 end
+
+M.coop.setup(M, S, { inOwnCar = function() return garage.inOwnCar(M.G, S.career.garage) end })
 
 return M
 

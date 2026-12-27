@@ -3406,6 +3406,7 @@ function M.phoneState()
       fold = S.phoneFold or false, dark = M.uiPrefs().dark or false, quiet = M.uiPrefs().quiet or nil, mapPrefs = M.mapPrefs(),
       text = M.uiPrefs().text or 'normal', look = M.lookPrefs(),
       canSwitch = S.job == nil and not c.employment, helperStart = M.helperStartInfo(), unstuck = M.unstuckInfo() }
+  out.coop = M.coop.phoneState()
   if S.pendingCareer or (not S.career.garage.started and S.career.play ~= 'free' and not c.employment) then
     -- the careers to pick from, on the resume and first-run screens
     local saves = require('cargoEarth/saves')
@@ -3617,6 +3618,8 @@ end
 
 -- Buttons on the phone: resume, online, offline, accept, decline, gps, selectDelivery, cancel, dismiss.
 function M.phoneAction(a, orderId)
+  if a == 'coopTake' then M.coop.take(tostring(orderId or '')) return M.phoneState() end
+  if a == 'coopRefresh' then M.coop.publishOffers() return M.phoneState() end
   if a == 'helperStart' or a == 'helperHide' then
     M.helperStartDo(a)
     return M.phoneState()

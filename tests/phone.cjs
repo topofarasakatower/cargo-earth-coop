@@ -918,3 +918,19 @@ console.log('Phone: navigation, active-work shortcuts, template, Unicode, folded
 // the GPS eta is in seconds and fmt.mins takes minutes (1.3 km showed "About 2 h 11 min", Jan 2026-12-04)
 assert(directive.template.includes('fmt.mins(s.active.etaS / 60)'), 'road eta converted from seconds to minutes')
 assert(!/fmt\.mins\(s\.active\.etaS\)/.test(directive.template))
+
+// Co-op shared board card in the Work tab: rendered only when phoneState carries coop data
+for (const text of [
+  'ng-if="s.coop"',
+  'ng-repeat="o in s.coop.offers track by o.boardId"',
+  "act('coopTake', o.boardId)",
+  "s.coop.status === 'unavailable'",
+  "s.coop.status === 'outdated'",
+]) assert(directive.template.includes(text), 'Template is missing co-op piece: ' + text)
+{
+  hold = true
+  const n = commands.length
+  scope.act('coopTake', '9')
+  assert(commands[n].includes('pcall(cargoEarth_core.phoneAction, "coopTake", "9")'), 'co-op Take sends coopTake with the board id')
+  hold = false
+}

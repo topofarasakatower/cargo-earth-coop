@@ -2607,6 +2607,23 @@ angular.module('beamng.apps')
       // waiting
       '<div class="cep-body cep-split" ng-if="tab === \'orders\' && s.screen === \'waiting\'">' +
       '<div class="cep-pane">' +
+      '<div class="cep-card cep-coop" ng-if="s.coop">' +
+        '<div class="cep-label">Co-op shared board</div>' +
+        '<div class="cep-sub" ng-if="s.coop.status === \'active\'">Online: ' +
+          '<span ng-repeat="p in s.coop.online track by p.key">{{ p.name }}{{ $last ? "" : ", " }}</span></div>' +
+        '<div class="cep-sub" ng-if="s.coop.status === \'unavailable\'">Co-op server unavailable - shared jobs need the Cargo Earth Co-op plugin on the server.</div>' +
+        '<div class="cep-sub" ng-if="s.coop.status === \'outdated\'">Mod version not supported by this server - update Cargo Earth Co-op.</div>' +
+        '<div class="cep-sub" ng-if="s.coop.notice">{{ s.coop.notice }}</div>' +
+        '<div class="cep-card" ng-repeat="o in s.coop.offers track by o.boardId">' +
+          '<div><b>{{ o.summary.title }}</b> <small>by {{ o.publisher }}</small></div>' +
+          '<div class="cep-sub">{{ o.summary.from.name }} -> {{ o.summary.to.name }} - {{ fmt.money(o.summary.pay) }} - {{ fmt.km(o.summary.distanceKm) }} - {{ o.summary.requirements }}</div>' +
+          '<button class="cep-sm go" ng-if="o.state === \'open\' && !o.pending && !s.coop.pending" ng-click="act(\'coopTake\', o.boardId)">Take</button>' +
+          '<div class="cep-sub" ng-if="o.pending">Taking...</div>' +
+          '<div class="cep-sub" ng-if="o.state === \'claimed\'">{{ o.takenByMe ? "Taken by you" : ("Taken by " + o.takenByName) }}</div>' +
+        '</div>' +
+        '<div class="cep-sub" ng-if="s.coop.status === \'active\' && (!s.coop.offers || !s.coop.offers.length)">No shared offers right now.</div>' +
+        '<button class="cep-sm ghost" ng-if="s.coop.status === \'active\'" ng-click="act(\'coopRefresh\')">Refresh offers</button>' +
+      '</div>' +
       '<div class="cep-card cep-helperstart" ng-if="s.helperStart"><b>Helper not running</b>' +
         '<div class="cep-sub">{{ s.helperStart.installed ? "Start it in BeamNG.Earth. It will start with BeamNG.Earth from now on." : "BeamNG.Earth installs and starts the helper by " + s.helperStart.author + " beside the game. It finds places, addresses and radio near you, and starts with BeamNG.Earth from now on." }}</div>' +
         '<div class="cep-sub" ng-if="s.helperStart.error">Could not start it: {{ s.helperStart.error }}</div>' +

@@ -103,3 +103,13 @@ run(fs.readFileSync('tests/coop-client.lua', 'utf8'), 'tests/coop-client.lua')
   ]) if (!core.includes(needle)) throw new Error(`co-op job-close hook missing (${label}): ${needle}`)
   console.log('Co-op job-end hooks: deliver, cancel and fail notify the board')
 }
+
+{
+  const src = fs.readFileSync('mod/cargo_earth/lua/ge/extensions/cargoEarth/core.lua', 'utf8')
+  for (const [needle, label] of [
+    ['out.coop = M.coop.phoneState()', 'phoneState carries co-op state'],
+    ["a == 'coopTake'", 'phoneAction coopTake'],
+    ["a == 'coopRefresh'", 'phoneAction coopRefresh'],
+  ]) if (!src.includes(needle)) throw new Error('co-op phone hook missing (' + label + '): ' + needle)
+  console.log('Co-op phone state and actions wired')
+}

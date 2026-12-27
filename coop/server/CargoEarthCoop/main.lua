@@ -118,6 +118,52 @@ function CE.sweep(st, now, cfg, offlineSince)
   return changed
 end
 
+function CE.validState(st)
+  return type(st) == 'table' and st.schema == 1 and type(st.serverId) == 'string'
+    and type(st.rev) == 'number' and type(st.seq) == 'number' and type(st.offers) == 'table'
+end
+
+function CE.defaultFs()
+  return {
+    read = function(path)
+      local f = io.open(path, 'rb'); if not f then return nil end
+      local s = f:read('*a'); f:close(); return s
+    end,
+    write = function(path, s)
+      local f = io.open(path, 'wb'); if not f then return false end
+      local ok = f:write(s); f:close(); return ok ~= nil
+    end,
+    remove = function(path) os.remove(path) end,
+    rename = function(a, b) return os.rename(a, b) ~= nil end,
+  }
+end
+
+function CE.loadState(fs, path, decode)
+  for _, item in ipairs({ { path, 'main' }, { path .. '.bak', 'bak' } }) do
+    local raw = fs.read(item[1])
+    if raw then
+      local ok, st = pcall(decode, raw)
+      if ok and CE.validState(st) then return st, item[2] end
+    end
+  end
+  return nil, nil
+end
+
+function CE.saveState(fs, path, st, encode)
+  local okE, text = pcall(encode, st)
+  if not okE or type(text) ~= 'string' then return false, 'encode' end
+  local tmp = path .. '.tmp'
+  if not fs.write(tmp, text) then return false, 'write' end
+  local old = fs.read(path)
+  if old then fs.write(path .. '.bak', old) end
+  fs.remove(path)
+  if not fs.rename(tmp, path) then
+    if not fs.write(path, text) then return false, 'rename' end
+    fs.remove(tmp)
+  end
+  return true
+end
+
 _G.CE = CE
 if rawget(_G, 'MP') and rawget(_G, 'MP').RegisterEvent and rawget(_G, 'Util') then
   -- CE.install(MP, Util) is added with the BeamMP wiring task

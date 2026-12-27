@@ -108,3 +108,48 @@ CE.publish(s6, 'kA', 'Alice', { offer(1) }, 1000, cfg)
 assert(CE.sweep(s6, 1500, cfg, {}) == false)
 assert(CE.sweep(s6, 1700, cfg, {}) == true and #s6.offers == 0)
 print('coop-server task3 ok')
+
+-- store: atomic save, rotation, .bak fallback
+local function memfs()
+  local files = {}
+  return { files = files,
+    read = function(p) return files[p] end,
+    write = function(p, s) files[p] = s; return true end,
+    remove = function(p) files[p] = nil end,
+    rename = function(a, b) if files[a] == nil then return false end files[b] = files[a]; files[a] = nil; return true end,
+  }
+end
+local st2 = CE.newState('srvX'); st2.rev = 7; st2.offers = { { boardId = '1' } }
+local fs = memfs()
+local enc = function(t) return 'JSON(' .. tostring(t.rev) .. ',' .. #t.offers .. ')' end
+local dec = function(s)
+  local rev, n = s:match('^JSON%((%d+),(%d+)%)$')
+  if not rev then return nil end
+  local st = CE.newState('srvX'); st.rev = tonumber(rev)
+  for i = 1, tonumber(n) do st.offers[i] = { boardId = tostring(i) } end
+  return st
+end
+assert(CE.saveState(fs, 'p/state.json', st2, enc) == true)
+assert(fs.files['p/state.json'] == 'JSON(7,1)')
+local loaded, src = CE.loadState(fs, 'p/state.json', dec)
+assert(src == 'main' and loaded.rev == 7 and #loaded.offers == 1)
+-- second save rotates old main into .bak
+st2.rev = 8
+assert(CE.saveState(fs, 'p/state.json', st2, enc) == true)
+assert(fs.files['p/state.json'] == 'JSON(8,1)' and fs.files['p/state.json.bak'] == 'JSON(7,1)')
+-- corrupt main falls back to bak
+fs.files['p/state.json'] = 'garbage'
+local l2, s2src = CE.loadState(fs, 'p/state.json', dec)
+assert(s2src == 'bak' and l2.rev == 7)
+-- both corrupt -> nil
+fs.files['p/state.json.bak'] = 'garbage2'
+local l3, s3src = CE.loadState(fs, 'p/state.json', dec)
+assert(l3 == nil and s3src == nil)
+-- invalid schema rejected
+fs.files['p/state.json'] = 'JSON(9,0)'; fs.files['p/state.json.bak'] = nil
+local l4 = CE.loadState(fs, 'p/state.json', function() local s = CE.newState('x'); s.schema = 99; return s end)
+assert(l4 == nil)
+-- write failure reports false
+local badfs = memfs(); badfs.write = function() return false end
+assert(CE.saveState(badfs, 'p/state.json', st2, enc) == false)
+print('coop-server task4 ok')

@@ -26,11 +26,10 @@ local function validPoint(p)
   return type(p) == 'table' and type(p.g) == 'table' and type(p.g[1]) == 'number' and type(p.g[2]) == 'number'
 end
 
--- Builds the shared board descriptor for a local courier/trucking offer.
+-- Builds the shared board descriptor for a local courier, trucking, tow or taxi offer.
 function P.descriptor(mode, job)
   if type(job) ~= 'table' then return nil, 'bad_job' end
-  local kind
-  if mode == 'courier' then kind = 'courier' elseif mode == 'trucking' then kind = 'trucking' else return nil, 'bad_job' end
+  if mode ~= 'courier' and mode ~= 'trucking' and mode ~= 'taxi' then return nil, 'bad_job' end
   if not validPoint(job.from) or not validPoint(job.to) then return nil, 'bad_job' end
   -- a company shift and a haul on the publisher's own trailer pool only work for the player they belong to
   if job.companyShift or (type(job.haul) == 'table' and job.haul.pool) then return nil, 'unsupported' end
@@ -39,12 +38,30 @@ function P.descriptor(mode, job)
   clean.paymentId = nil
   clean.startedAt = nil
   local title = tostring(clean.cargoName or clean.cargo or 'Job')
-  local reqs
-  if kind == 'courier' then reqs = 'Any car'
-  else reqs = 'Truck' .. (clean.trailer and (' / ' .. tostring(clean.trailer)) or '') end
+  local kind, convoyable, reqs
+  if type(job.taxi) == 'table' then
+    if mode ~= 'taxi' then return nil, 'bad_job' end
+    -- a taxi ride is driven solo: the claimer needs a taxi and enough seats, and no convoy is opened
+    local people = tonumber(job.taxi.people) or 1
+    kind, convoyable = 'taxi', false
+    reqs = 'Taxi, ' .. tostring(math.floor(people)) .. (people == 1 and ' seat' or ' seats')
+  elseif type(job.tow) == 'table' then
+    local class = job.tow.class
+    kind, convoyable = 'tow', true
+    if class == 'small' then reqs = 'Tow hitch, small car trailer'
+    elseif class == 'heavy' then reqs = 'Tractor, flatbed'
+    else reqs = 'Tow hitch' end
+  elseif mode == 'taxi' then
+    return nil, 'bad_job'
+  elseif mode == 'courier' then
+    kind, convoyable, reqs = 'courier', true, 'Any car'
+  else
+    kind, convoyable = 'trucking', true
+    reqs = 'Truck' .. (clean.trailer and (' / ' .. tostring(clean.trailer)) or '')
+  end
   return {
     kind = kind,
-    convoyable = true,
+    convoyable = convoyable,
     summary = {
       title = title,
       cargoLabel = tostring(clean.cargoName or clean.cargo or ''),

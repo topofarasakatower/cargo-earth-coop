@@ -82,6 +82,8 @@ run(`CARGO_EARTH_ROOT = ${JSON.stringify(base)}`, 'test-root')
 run(fs.readFileSync('tests/coop-server.lua', 'utf8'), 'tests/coop-server.lua')
 run(`CARGO_EARTH_ROOT = ${JSON.stringify(base)}`, 'test-root') // preserve for client tests after server test mutates nothing
 run(fs.readFileSync('tests/coop-client.lua', 'utf8'), 'tests/coop-client.lua')
+run(`CARGO_EARTH_ROOT = ${JSON.stringify(base)}`, 'test-root')
+run(fs.readFileSync('tests/coop-convoy.lua', 'utf8'), 'tests/coop-convoy.lua')
 {
   // The dash phone screen must be lit like the game's own screens: the page only as the emissive map (as base colour
   // too, the cabin light shaded it grey and washed out) at a fixed brightness in nits.

@@ -6,11 +6,12 @@ CE.config = {
   proto = 1, addon = '0.15.0-coop.1',
   offerTtlSeconds = 600, claimOfflineTtlSeconds = 1800, sweepIntervalMs = 5000,
   maxOffersPerPublisher = 30, maxPublishBytes = 65536,
+  convoyTtlSeconds = 7200, maxConvoySize = 4, maxConvoys = 32, announce = true,
   stateFile = 'Resources/Server/CargoEarthCoop/data/state.json',
 }
 
 function CE.newState(serverId)
-  return { schema = 1, serverId = serverId or 'srv', rev = 0, seq = 0, offers = {} }
+  return { schema = 1, serverId = serverId or 'srv', rev = 0, seq = 0, convoySeq = 0, offers = {}, convoys = {} }
 end
 
 local function summaryOf(o)
@@ -74,17 +75,73 @@ local function removeAt(st, i)
   st.rev = st.rev + 1
 end
 
+local function findConvoy(st, convoyId)
+  local id = tostring(convoyId)
+  for i, c in ipairs(st.convoys or {}) do if c.convoyId == id then return i, c end end
+end
+
+local function memberOf(c, key)
+  for i, m in ipairs(c.members) do if m.key == key then return i, m end end
+end
+
+local function removeConvoyAt(st, i)
+  table.remove(st.convoys, i)
+  st.rev = st.rev + 1
+end
+
 function CE.claim(st, key, name, boardId, now, cfg)
   local i, o = findOffer(st, boardId)
   if not o then return nil, 'gone' end
   if o.state == 'claimed' then
-    if o.claimedBy == key then return true, o.job end
+    if o.claimedBy == key then return true, o.job, o.convoyId end
     return nil, 'taken'
   end
   if now > o.expiresAt then removeAt(st, i); return nil, 'expired' end
   o.state, o.claimedBy, o.claimedByName, o.claimedAt = 'claimed', key, name, now
+  local convoyId = nil
+  o.convoyId = nil
+  st.convoys = st.convoys or {}
+  if o.convoyable and #st.convoys < (cfg.maxConvoys or CE.config.maxConvoys) then
+    st.convoySeq = (st.convoySeq or 0) + 1
+    convoyId = 'c' .. st.convoySeq
+    st.convoys[#st.convoys + 1] = { convoyId = convoyId, boardId = o.boardId, kind = o.kind,
+      summary = o.summary, leaderJob = o.job, leaderKey = key, leaderName = name, joinOpen = true,
+      createdAt = now, expiresAt = now + (cfg.convoyTtlSeconds or CE.config.convoyTtlSeconds),
+      members = { { key = key, name = name, status = 'joined', joinedAt = now } } }
+    o.convoyId = convoyId
+  end
   st.rev = st.rev + 1
-  return true, o.job
+  return true, o.job, convoyId
+end
+
+function CE.convoyView(st)
+  local out = {}
+  for i, c in ipairs(st.convoys or {}) do
+    local members = {}
+    for j, m in ipairs(c.members) do
+      members[j] = { key = m.key, name = m.name, status = m.status, joinedAt = m.joinedAt }
+    end
+    out[i] = { convoyId = c.convoyId, boardId = c.boardId, kind = c.kind, summary = c.summary,
+      leaderKey = c.leaderKey, leaderName = c.leaderName, joinOpen = c.joinOpen,
+      createdAt = c.createdAt, expiresAt = c.expiresAt, members = members }
+  end
+  return out
+end
+
+function CE.convoyJoin(st, key, name, convoyId, now, cfg)
+  local i, c = findConvoy(st, convoyId)
+  if not c then return nil, 'gone' end
+  if now > c.expiresAt then removeConvoyAt(st, i); return nil, 'expired' end
+  local _, m = memberOf(c, key)
+  if m then
+    if m.status == 'joined' or m.status == 'offline' then return true, c.leaderJob end
+    return nil, 'closed'
+  end
+  if not c.joinOpen then return nil, 'closed' end
+  if #c.members >= (cfg.maxConvoySize or CE.config.maxConvoySize) then return nil, 'full' end
+  c.members[#c.members + 1] = { key = key, name = name, status = 'joined', joinedAt = now }
+  st.rev = st.rev + 1
+  return true, c.leaderJob
 end
 
 function CE.close(st, key, boardId, outcome, now, cfg)

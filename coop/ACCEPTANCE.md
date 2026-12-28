@@ -5,9 +5,9 @@ BeamNG.Earth on the same map; both clients must run the patched client mod.
 
 ## Host setup
 
-1. Build: `npm install`, `npm run build`. Output: `dist/cargo-earth-coop-0.15.0-coop.1/` and `.zip`.
-2. Extract `cargo-earth-coop-0.15.0-coop.1.zip` into the BeamMP server directory (it contains `Resources/Server/CargoEarthCoop/main.lua`,
-   `Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip`, `README.md`, `ACCEPTANCE.md`, `LICENSE`).
+1. Build: `npm install`, `npm run build`. Output: `dist/cargo-earth-coop-0.15.0-coop.2/` and `.zip`.
+2. Extract `cargo-earth-coop-0.15.0-coop.2.zip` into the BeamMP server directory (it contains `Resources/Server/CargoEarthCoop/main.lua`,
+   `Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip`, `README.md`, `ACCEPTANCE.md`, `LICENSE`).
 3. Make sure the BeamNG.Earth **server** package is installed alongside it and the server starts both plugins.
 4. Check the server log for `CargoEarthCoop` loading and no Lua errors; the state file is
    `Resources/Server/CargoEarthCoop/data/state.json` relative to the server working directory (with `.bak`/`.tmp` beside it).
@@ -16,7 +16,7 @@ BeamNG.Earth on the same map; both clients must run the patched client mod.
 6. Start two BeamMP clients. Each player needs BeamNG.Earth, BeamMP, the local helper (stock `CargoEarthSetup` or the
    helper bundled with the mod), and the patched client mod. The patched zip is offered from the server's
    `Resources/Client`; if it is not delivered automatically, remove/disable the original `cargo_earth` mod and install
-   `cargo_earth_coop_0.15.0-coop.1.zip` manually. Never enable both.
+   `cargo_earth_coop_0.15.0-coop.2.zip` manually. Never enable both.
 
 ## Acceptance checks (record pass/fail and notes)
 

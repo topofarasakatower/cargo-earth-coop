@@ -5,7 +5,7 @@
 -- Everything is clicked on the phone (the UI app): orders, the garage and the settings. The debug window opens from
 -- the phone's settings (or the console: extensions.cargoEarth_core.toggleWindow()). No key bindings.
 local M = {}
-M.VERSION = '0.15.0-coop.1'      -- the mod's version (package.json has the same; the support report shows it)
+M.VERSION = '0.15.0-coop.2'      -- the mod's version (package.json has the same; the support report shows it)
 M.CAMERAS_PAUSED = true  -- temporarily suspended: no downloads, alerts, fines or lost stars
 M.dependencies = { 'ui_imgui' }
 
@@ -4524,8 +4524,9 @@ local function garageTick(dt)
       -- a drivable repair or a fitted spare (cargoEarth/repairs): those parts stay as new
       -- (the exclusions stay on the car until a new snapshot replaces the saved one: cargoEarth/damage.capture)
       local skip, freshLua = car.restoreSkip, car.restoreFreshLua
-      car.restorePending = nil
-      g.restoringDamage = {car = car, bill = g.repair or 0, tyreFix = tyreFix and not skip, skip = skip}
+      local before = skip and car.restoreBefore or nil
+      car.restoreBefore, car.restorePending = nil, nil
+      g.restoringDamage = {car = car, bill = g.repair or 0, before = before, tyreFix = tyreFix and not skip, skip = skip}
       local pending = g.restoringDamage
       if not require('cargoEarth/damage').restore(M.G, g, function(ok)
         if g.restoringDamage == pending then
@@ -4558,9 +4559,24 @@ local function garageTick(dt)
         pending.bill = math.floor(pending.bill * share / 5 + 0.5) * 5
       end
       if pending.ok then
-        g.damageBaseline = {damage = M.G.damage() or 0, bill = pending.bill}
-        g.lastDamage = g.damageBaseline.damage
-        g.carriedRepair = g.lastDamage == 0 and pending.bill or nil
+        local damage = M.G.damage() or 0
+        local bill = pending.bill or 0
+        -- the damage the restore leaves on the car keeps its share of the bill the car had before the mend: a
+        -- drivable mend leaves the body's damage (and its bill), and an older save may carry damage with no bill
+        local before = pending.before
+        if damage > 0 and not swapped then
+          local owed
+          if before and (before.damage or 0) > 0 and (before.bill or 0) > 0 then
+            owed = math.floor(before.bill * math.min(1, damage / before.damage) / 5 + 0.5) * 5
+          elseif bill <= 0 then
+            owed = math.floor(damage * garage.REPAIR_PER_DAMAGE / 5 + 0.5) * 5
+          end
+          if owed and owed > bill then bill = owed end
+        end
+        g.damageBaseline = {damage = damage, bill = bill}
+        g.lastDamage = damage
+        g.repair = bill
+        g.carriedRepair = damage == 0 and bill or nil
         -- the saved shape still has the mended parts' damage: a new snapshot replaces it
         if pending.skip then require('cargoEarth/damage').capture(M.G, g, function() end) end
         M.carCheckWanted(1)
@@ -5088,6 +5104,8 @@ function M.garageRepair(insure)
   end
   local ok, msg, cost, payout = garage.repairCar(M.G, g, S.career, factor, insure ~= false, S.career.activeSeconds or 0)
   if not ok then g.repair = bill end
+  -- let the repair settle (and the car's condition go back on) before anything takes a new damage snapshot
+  if ok then conditionAt = S.clock + 1 end
   if ok and info and info.full then M.passTime(info.full.min, 'Repairing') M.mendDone(g.car) end
   if ok and factor < 1 then
     msg = string.format('Repaired in your workshop (-%d CZK, %d CZK saved%s)', cost, full - cost,
@@ -5618,6 +5636,7 @@ function M.mendInPlace(skip, left, freshLua)
   local g = S.career.garage
   if not M.G.repair or not g.car or not garage.inOwnCar(M.G, g) then return false end
   local car = g.car
+  local billBefore, damageBefore = g.repair or 0, g.lastDamage or 0
   garage.expectFix(g)
   if not pcall(M.G.repair) then g.fixUntil = nil S.mendBusy = nil return false end
   g.damageBaseline, g.restoringDamage = nil, nil
@@ -5628,6 +5647,8 @@ function M.mendInPlace(skip, left, freshLua)
   car.restoreSkip = car.physicalDamage and type(skip) == 'table' and next(skip) and skip or nil
   car.restoreFreshLua = car.restoreSkip and freshLua and true or nil
   car.restorePending = car.restoreSkip and true or nil   -- until the saved damage is back on (blocks other fixes)
+  -- the bill and damage from before the mend: garageTick prices whatever damage the restore leaves (the body work)
+  car.restoreBefore = car.restoreSkip and { bill = billBefore, damage = damageBefore } or nil
   if g.repair <= 0 and not car.restoreSkip then require('cargoEarth/damage').clear(car) end
   conditionAt = S.clock + 1
   M.carCheckWanted(3)

@@ -5,7 +5,7 @@ Nukopijuok visą žemiau esantį tekstą į OpenCode, kuris veikia tavo kompiute
 ---
 
 Įdiek Cargo Earth Co-op modifikaciją šiame kompiuteryje. Šis promptas yra aplanke `CargoEarthCoop-Host` – jame jau yra
-visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip`,
+visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip`,
 `INSTALIAVIMAS-LT.md`, `ACCEPTANCE.md`, `README.md`, `LICENSE`). Naudokis jais, nieko nesiųsk ir neištrink svetimų failų.
 
 ## Ką padaryti
@@ -18,7 +18,7 @@ visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/C
    atsarginį aplanką. Nepaliestk kitų serverio pluginų ir BeamNG.Earth serverio paketo.
 3. **Įdiek serverio pusę**: nukopijuok iš šio aplanko:
    - `Resources/Server/CargoEarthCoop/main.lua` → `<BeamMP serveris>/Resources/Server/CargoEarthCoop/main.lua`
-   - `Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip` → `<BeamMP serveris>/Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip`
+   - `Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip` → `<BeamMP serveris>/Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip`
    - sukurk `<BeamMP serveris>/Resources/Server/CargoEarthCoop/data/` (jei nėra).
    Patikrink, kad `<BeamMP serveris>/Resources/Server/` jau turi BeamNG.Earth serverio pluginą; jei jo nėra – nebandyk
    jo įdiegti savavališkai, tik pranešk man.
@@ -36,7 +36,7 @@ visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/C
 7. Jei randi BeamNG vartotojo aplanką (`%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\current\mods` arba
    `Documents\BeamNG.drive\...\mods`) ir jame yra originalus `cargo_earth*.zip` ar išpakuotas `cargo_earth` modas:
    - daryk tų failų atsarginę kopiją ir **pašalink / išjunk originalą** (kad nesikrautų abu),
-   - įdėk `Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip` į tą `mods` aplanką,
+   - įdėk `Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip` į tą `mods` aplanką,
    - patikrink, ar įdiegtas Cargo Earth helper (per `CargoEarthSetup` arba atskirai) – jei ne, tik pranešk, neįdiek
      savavališkai.
 8. Nepaleisk BeamNG iš naujo be mano sutikimo; tiesiog pasakyk, kad reikia visiškai restartuoti BeamNG.

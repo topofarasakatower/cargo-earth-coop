@@ -70,7 +70,7 @@ assert(coop.phoneState() ~= nil and coop.phoneState().status == 'unavailable')
 assert(#sent == 0)
 coop.onWorldReady()
 coop.tick(1)
-assert(#sent == 1 and sent[1].name == 'ceCoopHello' and sent[1].data.proto == 1 and sent[1].data.addon == '0.15.0-coop.1')
+assert(#sent == 1 and sent[1].name == 'ceCoopHello' and sent[1].data.proto == 1 and sent[1].data.addon == '0.15.0-coop.2')
 coop.tick(2)
 assert(#sent == 1)
 -- welcome
@@ -144,7 +144,7 @@ print('coop-client task7 ok')
 _G.TriggerServerEvent = nil
 _G.AddEventHandler = nil
 local core = require('cargoEarth/core')
-assert(core.VERSION == '0.15.0-coop.1')
+assert(core.VERSION == '0.15.0-coop.2')
 assert(type(core.takeJob) == 'function')
 pcall(core.onUpdate, 0.016, 0.016)
 print('coop-client task8 ok')

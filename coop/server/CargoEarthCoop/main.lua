@@ -3,7 +3,7 @@
 -- The server holds only coordination state (offers, claims); every player's career stays local.
 local CE = {}
 CE.config = {
-  proto = 1, addon = '0.15.0-coop.1',
+  proto = 1, addon = '0.15.0-coop.2',
   offerTtlSeconds = 600, claimOfflineTtlSeconds = 1800, sweepIntervalMs = 5000,
   maxOffersPerPublisher = 30, maxPublishBytes = 65536,
   convoyTtlSeconds = 7200, maxConvoySize = 4, maxConvoys = 32, announce = true,

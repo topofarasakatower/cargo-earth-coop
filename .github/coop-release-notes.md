@@ -1,4 +1,10 @@
-# Cargo Earth Co-op — install instructions (English)
+# Cargo Earth Co-op - install instructions (English)
+
+## What's new in 0.15.0-coop.2
+
+- Fixed paid repairs on BeamNG.drive 0.41: a repair now resets the car's deformation in place, because the old `resetBroken()` call no longer exists in the game.
+- A full repair no longer re-captures the still-damaged car as a new damage baseline, and "Make it drivable" / partial repairs keep the remaining damage's bill instead of leaving it at zero.
+- Wheel and rim parts (`wheeldata`, `steelwheel`, `rim`, `rims`) are now covered by drivable-part repairs.
 
 **Download ONE file: `CargoEarthCoop-<version>.zip`.** It contains everything: the BeamMP server plugin, the patched client mod for players, the host auto-updater and the docs. (Ignore GitHub's "Source code" links — you do not need them. No separate checksum download is needed; GitHub shows the file's SHA-256 next to the asset and the updater verifies it automatically.)
 
@@ -24,6 +30,6 @@ Each player needs BeamNG.drive, BeamMP, BeamNG.Earth (matching the server), the 
 
 ## Notes
 
-- Version `0.15.0-coop.1`, protocol `1`. Server plugin and client mod must be from the same release; an outdated client sees "Mod version not supported by this server".
+- Version `0.15.0-coop.2`, protocol `1`. Server plugin and client mod must be from the same release; an outdated client sees "Mod version not supported by this server".
 - Without the plugin (or in single-player) the mod behaves exactly like stock Cargo Earth.
 - Credits: original Cargo Earth by themazzy and contributors (MIT); this is a fan-made co-op fork. See `README.md` and `LICENSE` in the bundle.

@@ -175,12 +175,12 @@ rt:onHello(1, { proto = 1, addon = 'wrong' })
 assert(mp.sent[#mp.sent].event == 'ceCoopRefused' and mp.sent[#mp.sent].data.reason == 'version')
 -- hello welcome
 mp.sent = {}
-rt:onHello(1, { proto = 1, addon = '0.15.0-coop.1' })
+rt:onHello(1, { proto = 1, addon = '0.15.0-coop.2' })
 local w
 for _, m in ipairs(mp.sent) do if m.event == 'ceCoopWelcome' then w = m end end
 assert(w and w.pid == 1 and w.data.playerKey == CE.playerKey('Alice', '10.0.0.1'))
 assert(w.data.online[1].name == 'Alice' and #w.data.board == 0 and w.data.config.offerTtlSeconds == 600)
-rt:onHello(2, { proto = 1, addon = '0.15.0-coop.1' })
+rt:onHello(2, { proto = 1, addon = '0.15.0-coop.2' })
 -- publish by Alice (pid 1) broadcasts to both
 mp.sent = {}
 local desc = { kind = 'courier', convoyable = true, summary = { title = 'Order', pay = 100 }, job = { id = 'j1', kind = 'food' } }
@@ -216,7 +216,7 @@ rt:onSweep()
 assert(#mp.sent == 1 and mp.sent[1].event == 'ceCoopBoard' and mp.sent[1].pid == 1 and #mp.sent[1].data.board == 0)
 -- rejoin clears offlineSince and offers work again
 now = 5000
-rt:onHello(2, { proto = 1, addon = '0.15.0-coop.1' })
+rt:onHello(2, { proto = 1, addon = '0.15.0-coop.2' })
 rt:onBoardPublish(1, { offers = { desc } })
 rt:onBoardClaim(2, { boardId = '3' })
 now = 5000 + 1801
@@ -226,7 +226,7 @@ assert(#mp.sent == 0) -- Bob online again, claim kept (broadcast only when chang
 -- too-large publish gets ceCoopBoardError
 local rt2 = CE.newRuntime({ mp = mp, util = { JsonEncode = function(t) if t.big then return string.rep('x', 70000) end return t end, JsonDecode = function(d) return d end },
   fs = memfs(), now = function() return 1 end, statePath = 'x.json', log = function() end })
-rt2:boot(); rt2:onHello(1, { proto = 1, addon = '0.15.0-coop.1' }); mp.sent = {}
+rt2:boot(); rt2:onHello(1, { proto = 1, addon = '0.15.0-coop.2' }); mp.sent = {}
 rt2:onBoardPublish(1, { big = true, offers = {} })
 assert(mp.sent[#mp.sent].event == 'ceCoopBoardError' and mp.sent[#mp.sent].data.err == 'too_large')
 -- bad descriptor reported back
@@ -235,7 +235,7 @@ rt2:onBoardPublish(1, { offers = { { kind = '' } } })
 assert(mp.sent[#mp.sent].event == 'ceCoopBoardError' and mp.sent[#mp.sent].data.err == 'bad_descriptor')
 -- a pid sent as a string in a later event still matches the session opened under its numeric pid
 mp.names[7] = 'Cara'; mp.ips[7] = '10.0.0.3'
-rt2:onHello(7, { proto = 1, addon = '0.15.0-coop.1' })
+rt2:onHello(7, { proto = 1, addon = '0.15.0-coop.2' })
 rt2:onBoardPublish('7', { offers = { desc } })
 local pidBoard = rt2.state.offers[#rt2.state.offers].boardId
 mp.sent = {}

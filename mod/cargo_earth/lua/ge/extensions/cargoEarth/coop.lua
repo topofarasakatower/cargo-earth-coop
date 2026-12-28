@@ -1,7 +1,7 @@
 -- Cargo Earth Co-op: client session for the shared dispatch board (BeamMP + BeamNG.Earth).
 -- Strict no-op when BeamMP is absent or the server plugin does not answer.
 local P = require('cargoEarth/coop_protocol')
-local coop = { VERSION = '0.15.0-coop.1', PROTO = 1 }
+local coop = { VERSION = '0.15.0-coop.2', PROTO = 1 }
 
 local core, S, deps
 local available = false

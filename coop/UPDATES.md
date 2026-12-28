@@ -1,6 +1,6 @@
 # Publishing updates and the host auto-updater
 
-Mod version `0.15.0-coop.1`, protocol `1`. Server plugin, server bundle and client mod update together; clients with a
+Mod version `0.15.0-coop.2`, protocol `1`. Server plugin, server bundle and client mod update together; clients with a
 different addon version are refused by the server (`Mod version not supported by this server`), so no old client can
 take jobs on a new server.
 

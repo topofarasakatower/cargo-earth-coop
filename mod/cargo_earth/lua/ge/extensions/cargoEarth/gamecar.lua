@@ -751,11 +751,23 @@ function M.clearConditionSnapshot()
   return true
 end
 
+-- BeamNG 0.41 no longer has resetBroken(). Its own in-place repair (the "Repair Vehicle" action in core/quickAccess)
+-- is resetBrokenFlexMesh() plus spawn.safeTeleport(..., resetVehicle=true): that puts every node cluster back at its
+-- original position relative to the car, so the deformation goes with it. Older game versions keep resetBroken().
 function M.repair(vid)
   local v
   if vid then v = getObjectByID and getObjectByID(vid) else v = playerVeh() end
   if not v then error('no vehicle') end
-  if v.resetBroken then v:resetBroken() else v:queueLuaCommand('recovery.startRecovering() recovery.stopRecovering()') end
+  if v.resetBroken then v:resetBroken() return end
+  if v.resetBrokenFlexMesh then
+    v:resetBrokenFlexMesh()
+    if spawn and spawn.safeTeleport then
+      spawn.safeTeleport(v, v:getPosition(), quatFromDir(v:getDirectionVector(), v:getDirectionVectorUp()), nil, nil, nil, nil, true)
+      return
+    end
+  end
+  -- older fallback: only resets the flex mesh / recovery point, not the deformation (never a full repair)
+  v:queueLuaCommand('recovery.startRecovering() recovery.stopRecovering()')
 end
 
 -- A used car's mileage and paint wear through BeamNG's part condition system; faults (cargoEarth/faults.native):

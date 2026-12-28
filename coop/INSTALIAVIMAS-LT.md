@@ -1,14 +1,14 @@
 # Cargo Earth Co-op – kaip įsidiegti serveryje (hostui)
 
 Šis aplankas skirtas BeamMP serverio savininkui. Jame yra Cargo Earth co-op modifikacija serveriui ir klientams.
-Modo versija: `0.15.0-coop.1`.
+Modo versija: `0.15.0-coop.2`.
 
 ## Ką gavai
 
 ```
 Resources/Server/CargoEarthCoop/main.lua                  – BeamMP serverio plugin (vienas failas)
 Resources/Server/CargoEarthCoop/data/.keep                – direktorija skelbimo būsenai (state.json)
-Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip       – pakeistas Cargo Earth modas klientams
+Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip       – pakeistas Cargo Earth modas klientams
 INSTALIAVIMAS-LT.md                                       – ši instrukcija
 README.md                                                 – projekto aprašymas su ekrano nuotraukomis (anglų k.)
 TECHNICAL.md                                              – pilnas techninis aprašymas (protokolas, konfigūracija, testai)
@@ -37,7 +37,7 @@ LICENSE                                                   – MIT licencija
    serverio `Resources` aplankas). Po kopijavimo turi atsirasti:
    - `<BeamMP serveris>\Resources\Server\CargoEarthCoop\main.lua`
    - `<BeamMP serveris>\Resources\Server\CargoEarthCoop\data\`
-   - `<BeamMP serveris>\Resources\Client\cargo_earth_coop_0.15.0-coop.1.zip`
+   - `<BeamMP serveris>\Resources\Client\cargo_earth_coop_0.15.0-coop.2.zip`
 
    Jei siuntiesi ZIP failą (`CargoEarthCoop-Host.zip`), išpakuok jį tiesiai į serverio aplanką – ZIP viduje esantys
    `Resources\...` susijungs su esamais serverio aplankais.
@@ -55,10 +55,10 @@ Kiekvienam žaidėjui reikia:
 
 1. **BeamNG.drive + BeamMP + BeamNG.Earth** (atitinkanti serverio versiją).
 2. **Cargo Earth helper** – įprastai įdiegiamas per `CargoEarthSetup` (arba kartu su modu).
-3. **Pakeisto Cargo Earth modo** `cargo_earth_coop_0.15.0-coop.1.zip`.
+3. **Pakeisto Cargo Earth modo** `cargo_earth_coop_0.15.0-coop.2.zip`.
    - Geriausia: serveris pats išsiunčia jį iš `Resources\Client` per BeamMP (standartinis BeamMP modų platinimas).
    - Jei per serverį neatsiunčia: žaidėjas turi **ištrinti / išjungti originalų `cargo_earth` modą** ir įsidėti šį
-     `cargo_earth_coop_0.15.0-coop.1.zip` į BeamNG `mods` aplanką. **Abiejų vienu metu neturi būti.**
+     `cargo_earth_coop_0.15.0-coop.2.zip` į BeamNG `mods` aplanką. **Abiejų vienu metu neturi būti.**
 4. Prisijungęs prie serverio ir būdamas savo mašinoje be aktyvaus darbo, telefone → **Work** → pamatys
    **Co-op shared board** kortelę su kito žaidėjo skelbiamais darbais ir **Convoys** sąrašu.
 

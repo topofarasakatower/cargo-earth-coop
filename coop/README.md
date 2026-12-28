@@ -32,13 +32,13 @@ npm run build          # node coop/build.cjs
 
 Build output (under `dist/`, git-ignored):
 
-- `dist/cargo_earth_coop_0.15.0-coop.1.zip` — the patched client mod only (zip root = `mod/cargo_earth` contents: `lua/ge/extensions/cargoEarth/...`, `scripts/cargo_earth/modScript.lua`, UI app, assets). This is the file players install and the file to copy into the server's `Resources/Client/`.
-- `dist/cargo-earth-coop-0.15.0-coop.1/` and `.zip` — the host bundle:
+- `dist/cargo_earth_coop_0.15.0-coop.2.zip` — the patched client mod only (zip root = `mod/cargo_earth` contents: `lua/ge/extensions/cargoEarth/...`, `scripts/cargo_earth/modScript.lua`, UI app, assets). This is the file players install and the file to copy into the server's `Resources/Client/`.
+- `dist/cargo-earth-coop-0.15.0-coop.2/` and `.zip` — the host bundle:
 
   ```
   Resources/Server/CargoEarthCoop/main.lua       BeamMP plugin (single file)
   Resources/Server/CargoEarthCoop/data/.keep     state directory marker
-  Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip
+  Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip
   README.md                                      project overview (root README.md)
   TECHNICAL.md                                   this technical reference
   INSTALIAVIMAS-LT.md                            Lithuanian install instructions
@@ -54,7 +54,7 @@ The build refuses to run if `package.json`, `core.lua` (`M.VERSION`), `coop.lua`
 ## Host setup
 
 1. Run a BeamMP server alongside the BeamNG.Earth server package, with **BeamNG.Earth** playing on the same server.
-2. Build (`npm run build`) and extract `dist/cargo-earth-coop-0.15.0-coop.1.zip` into the BeamMP server directory. That places the plugin at `<BeamMP server>/Resources/Server/CargoEarthCoop/main.lua`, the patched client zip at `<BeamMP server>/Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip`, and keeps the `data/` directory present.
+2. Build (`npm run build`) and extract `dist/cargo-earth-coop-0.15.0-coop.2.zip` into the BeamMP server directory. That places the plugin at `<BeamMP server>/Resources/Server/CargoEarthCoop/main.lua`, the patched client zip at `<BeamMP server>/Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip`, and keeps the `data/` directory present.
 3. Start (or restart) the BeamMP server. The plugin registers its events and a sweep timer on load. Players that connect receive the client zip from `Resources/Client` (BeamMP's standard client-mod delivery); if that does not happen on your server, use the manual player install below.
 4. State is persisted to `Resources/Server/CargoEarthCoop/data/state.json` (plus `.bak` as fallback and `.tmp` during atomic writes). The path is **relative to the server working directory** — if your server is started from another directory, either start it from the server root or edit `CE.config.stateFile` at the top of `main.lua`.
 5. **Reset the board:** stop the server and delete `state.json`, `.bak` and `.tmp` (or only `state.json`; the plugin will also recover from `.bak` if the main file is corrupt/missing).
@@ -67,18 +67,18 @@ Each player needs:
 
 1. **BeamNG.drive** + **BeamMP** + **BeamNG.Earth** installed and working.
 2. The stock Cargo Earth helper installed by **CargoEarthSetup** (or the helper bundled with the mod).
-3. The **patched Cargo Earth client mod** (`0.15.0-coop.1`) in BeamNG's `mods` folder. Normally the BeamMP server delivers `cargo_earth_coop_0.15.0-coop.1.zip` from `Resources/Client`; the manual fallback is to install that zip from the bundle/`dist`.
+3. The **patched Cargo Earth client mod** (`0.15.0-coop.2`) in BeamNG's `mods` folder. Normally the BeamMP server delivers `cargo_earth_coop_0.15.0-coop.2.zip` from `Resources/Client`; the manual fallback is to install that zip from the bundle/`dist`.
 4. **Never keep both the original `cargo_earth` mod and the patched mod enabled at the same time** — remove or move the original ZIP out of `mods`.
 
 In-game: connect to the BeamMP server, choose a career, be in your own vehicle with no active job for a few seconds. The Work tab shows the **Co-op shared board** card: `Online` (with player names), `Open` offers with **Take**, **Refresh offers**, claimed/expired states, and notices (e.g. "Job was already taken", "Co-op server unavailable"). Below the offers, the **Convoys** list shows active convoys with their members' statuses and a **Join** button (enabled when you have no active job, the convoy is open and not full). Taking a convoyable offer yourself creates a convoy; you are its leader. If the server does not run the plugin or the mod version is not accepted, the card reports `unavailable` / `outdated` and stock single-player behaviour continues normally.
 
 ## Protocol summary
 
-All messages are JSON objects sent through BeamMP client/server events. `proto = 1`, addon version `0.15.0-coop.1`.
+All messages are JSON objects sent through BeamMP client/server events. `proto = 1`, addon version `0.15.0-coop.2`.
 
 | Direction | Event | Payload |
 |---|---|---|
-| C → S | `ceCoopHello` | `{proto=1, addon='0.15.0-coop.1'}` |
+| C → S | `ceCoopHello` | `{proto=1, addon='0.15.0-coop.2'}` |
 | S → C | `ceCoopWelcome` | `{proto, serverId, playerKey, rev, board=[summary...], convoys=[convoyView...], online=[{key,name}...], config={offerTtlSeconds, maxOffersPerPublisher, convoyTtlSeconds, maxConvoySize}}` |
 | S → C | `ceCoopRefused` | `{reason='version'\|'config'}` |
 | C → S | `ceCoopBoardPublish` | `{offers=[{kind, convoyable?, summary, job}...]}` |
@@ -113,7 +113,7 @@ At the top of `coop/server/CargoEarthCoop/main.lua` (`CE.config`):
 | Key | Default | Meaning |
 |---|---|---|
 | `proto` | `1` | Protocol version; must match the client's `coop.PROTO`. |
-| `addon` | `'0.15.0-coop.1'` | Accepted client mod version. |
+| `addon` | `'0.15.0-coop.2'` | Accepted client mod version. |
 | `offerTtlSeconds` | `600` | How long an open offer stays on the board. |
 | `claimOfflineTtlSeconds` | `1800` | How long a claimed job survives after its claimer disconnects. |
 | `sweepIntervalMs` | `5000` | Timer interval for expiry/offline sweeps. |

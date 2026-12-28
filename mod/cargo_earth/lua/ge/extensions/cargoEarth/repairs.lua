@@ -54,7 +54,7 @@ for w in ([[engine radiator transmission gearbox clutch differential diff drives
   wheels tire tires tyre tyres brake brakes suspension strut struts shock shocks spring springs coilover coilovers
   damper dampers steering rack swaybar knuckle subframe crossmember fueltank tank oilpan intake exhaust turbo
   supercharger intercooler coolant leaf leafsprings trailingarm controlarm arms driveline transfercase rangebox
-  powersteering motor battery]]):gmatch('%a+') do M.DRIVE_WORDS[w] = true end
+  powersteering motor battery wheeldata steelwheel rim rims]]):gmatch('%a+') do M.DRIVE_WORDS[w] = true end
 
 local function round5(x) return math.floor(x / 5 + 0.5) * 5 end
 

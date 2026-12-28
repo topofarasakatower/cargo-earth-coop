@@ -68,7 +68,7 @@ CargoEarthCoop server plugin: board, claims, convoys, presence, TTL sweep, state
 
 - Only metadata needed to describe and claim a job travels over the network (`coop_protocol.lua` strips payment ids and runtime state; the server removes the full job from broadcasts). Personal careers stay local.
 - Claiming is atomic on the server (one winner); a canceled job returns to the board with a fresh TTL; delivered/failed jobs leave it. Convoy membership is tracked per player key and reconciled on rejoin.
-- Protocol version is `1`; mod version is `0.15.0-coop.1`. A client with a different addon version is refused by the server with a phone notice.
+- Protocol version is `1`; mod version is `0.15.0-coop.2`. A client with a different addon version is refused by the server with a phone notice.
 - Server state is atomic written (`state.json` + `.bak` fallback) and survives restarts. See [coop/README.md](coop/README.md) for the full event and config tables.
 
 ## Releases and updates

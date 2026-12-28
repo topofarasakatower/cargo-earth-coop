@@ -49,7 +49,7 @@ visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/C
    `restart_command` palik tuščią arba įrašyk mano serverio restarto komandą), paleisk
    `python host-updater.py --config updater.json --check`, tada įregistruok Windows scheduled task kas 15 min
    (komanda yra `UPDATES.md`) ir pranešk, ar įregistravo. Jei repo nenurodžiau – tiesiog pasakyk, kad updaterį galima
-   įjungti vėliau, ir nekurkk scheduled task.
+   įjungti vėliau, ir nekurkti scheduled task.
 
 ## Ko NEDARYTI
 

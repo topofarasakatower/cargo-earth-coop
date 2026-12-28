@@ -32,3 +32,48 @@ assert(cj.coop.boardId == '7' and cj.coop.convoyId == nil and cj.id == 'taxi:add
 local tj = assert(P.joinJob('c3', towJob))
 assert(tj.coop.convoyId == 'c3' and tj.coop.boardId == nil and tj.id == 'tow:1:convoy:c3' and tj.paymentId == nil)
 print('coop-adapters task1 ok')
+
+-- Task 2: client publishes taxi and tow offers
+local taxiJob2 = { id = 'taxi:address:3>sight:4', kind = 'taxi', cargo = 'passengers', cargoName = 'Passenger',
+  taxi = { people = 1, mode = 'standard', fare = { fare = 80 } }, pay = 90,
+  from = { id = 'address:3', n = 'Side St', g = { 50, 14 } }, to = { id = 'sight:4', n = 'Station', g = { 50.02, 14.02 } }, km = 2 }
+local sentA, handlersA, tokenA, tokenN = {}, {}, {}, 0
+local function tok(t) tokenN = tokenN + 1; local k = 'atk' .. tokenN; tokenA[k] = t; return k end
+_G.jsonEncode = function(t) return tok(t) end
+_G.jsonDecode = function(s) if type(s) == 'string' and tokenA[s] then return tokenA[s] end return s end
+_G.TriggerServerEvent = function(name, data) sentA[#sentA + 1] = { name = name, data = jsonDecode(data) } end
+_G.AddEventHandler = function(name, fn) handlersA[name] = fn end
+local function deliverA(name, msg) local h = assert(handlersA[name], 'no handler ' .. name); h(tok(msg)) end
+local function lastA() return sentA[#sentA] end
+local function countA(name) local n = 0; for _, s in ipairs(sentA) do if s.name == name then n = n + 1 end end; return n end
+package.loaded['cargoEarth/coop'] = nil
+local coopA = require('cargoEarth/coop')
+local takenA, takeOkA = {}, true
+local fakeSA = { mode = 'taxi', job = nil, orders = {}, offers = {} }
+local fakeCoreA = { takeJob = function(j) if not takeOkA then return false end; takenA[#takenA + 1] = j; fakeSA.job = j; return true end,
+  generate = function() end }
+coopA.setup(fakeCoreA, fakeSA, { inOwnCar = function() return true end })
+coopA.onWorldReady(); coopA.tick(1)
+deliverA('ceCoopWelcome', { proto = 1, serverId = 's', playerKey = 'kA', rev = 1, board = {}, convoys = {}, online = {}, config = {} })
+assert(coopA.active())
+sentA = {}
+-- taxi mode: two taxi offers published, non-convoyable
+fakeSA.mode = 'taxi'; fakeSA.offers = { taxiJob, taxiJob2 }
+coopA.publishOffers()
+assert(lastA().name == 'ceCoopBoardPublish' and #lastA().data.offers == 2)
+for _, d in ipairs(lastA().data.offers) do assert(d.kind == 'taxi' and d.convoyable == false) end
+-- trucking mode: tow offer published as convoyable tow
+fakeSA.mode = 'trucking'; fakeSA.offers = { towJob }
+coopA.publishOffers()
+assert(#lastA().data.offers == 1 and lastA().data.offers[1].kind == 'tow' and lastA().data.offers[1].convoyable == true)
+-- bus mode: nothing published
+fakeSA.mode = 'bus'; fakeSA.offers = { towJob }
+coopA.publishOffers()
+assert(lastA().name == 'ceCoopBoardPublish' and #lastA().data.offers == 0)
+-- claiming a taxi ride injects the coop copy through the existing claim-result path
+fakeSA.mode = 'trucking'; fakeSA.offers = {}
+assert(coopA.take('5') == true)
+deliverA('ceCoopClaimResult', { boardId = '5', ok = true, job = taxiJob })
+assert(#takenA == 1 and takenA[1].id == taxiJob.id .. ':coop:5' and takenA[1].coop.boardId == '5' and takenA[1].coop.convoyId == nil)
+assert(countA('ceCoopBoardClose') == 0 and coopA.phoneState().pending == false)
+print('coop-adapters task2 ok')

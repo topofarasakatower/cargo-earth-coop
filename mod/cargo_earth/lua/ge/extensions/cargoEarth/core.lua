@@ -3622,7 +3622,7 @@ function M.phoneAction(a, orderId)
   if a == 'coopJoinConvoy' then M.coop.joinConvoy(tostring(orderId or '')) return M.phoneState() end
   if a == 'coopRefresh' then
     local ok = M.coop.active() and not S.parts and not S.career.employment and not S.trailerOffersWait
-      and (S.mode == 'courier' or S.mode == 'trucking') and (not S.job or (S.mode == 'courier' and #S.orders < maxOrders()))
+      and (S.mode == 'courier' or S.mode == 'trucking' or (S.mode == 'taxi' and not S.job)) and (not S.job or (S.mode == 'courier' and #S.orders < maxOrders()))
     if ok then M.generate() end
     M.coop.publishOffers()
     return M.phoneState()

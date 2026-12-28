@@ -289,7 +289,7 @@ function coop.publishOffers()
   if not welcomed or not core or not S then return end
   local descs = {}
   local mode = S.mode
-  if (mode == 'courier' or mode == 'trucking') and type(S.offers) == 'table' then
+  if (mode == 'courier' or mode == 'trucking' or mode == 'taxi') and type(S.offers) == 'table' then
     for _, j in ipairs(S.offers) do
       local d = P.descriptor(mode, j)
       if d then descs[#descs + 1] = d end

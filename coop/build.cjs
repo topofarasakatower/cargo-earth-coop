@@ -151,7 +151,7 @@ function main(argv) {
   const args = argv || process.argv.slice(2)
   const i = args.indexOf('--out')
   const version = checkVersions(ROOT)
-  const out = i >= 0 && args[i + 1] ? path.resolve(args[i + 1]) : path.join(ROOT, 'dist', 'cargo-earth-coop-' + version)
+  const out = i >= 0 && args[i + 1] ? path.resolve(args[i + 1]) : path.join(ROOT, 'dist', 'CargoEarthCoop-' + version)
   const res = buildBundle(ROOT, out)
   console.log('Cargo Earth Co-op ' + res.version)
   console.log('client mod: ' + path.relative(ROOT, res.clientZip).replace(/\\/g, '/') + ' (' + res.files.filter(f => f.startsWith('Resources/Client/')).length + ' zip)')

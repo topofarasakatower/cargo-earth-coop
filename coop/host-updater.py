@@ -108,7 +108,7 @@ def fetch_release(cfg):
     assets = data.get("assets") or []
     wanted = cfg["asset_name"]
     zips = [a for a in assets if str(a.get("name", "")).lower().endswith(".zip")
-            and (wanted == a.get("name") if wanted else str(a.get("name", "")).startswith("cargo-earth-coop"))]
+            and (wanted == a.get("name") if wanted else re.match(r"^cargo[-_]?earth[-_]?coop", str(a.get("name", "")), re.I))]
     if not zips:
         # any release zip as a fallback (single-asset bundles)
         zips = [a for a in assets if str(a.get("name", "")).lower().endswith(".zip")]

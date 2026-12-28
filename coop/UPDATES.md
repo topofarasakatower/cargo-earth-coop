@@ -21,8 +21,10 @@ take jobs on a new server.
    git tag v0.15.0-coop.2
    git push origin coop-phase1 --tags
    ```
-   `.github/workflows/coop-release.yml` runs tests + build and publishes a GitHub Release with
-   `cargo-earth-coop-0.15.0-coop.2.zip` and `cargo-earth-coop.sha256`.
+   `.github/workflows/coop-release.yml` runs tests + build and publishes a GitHub Release with ONE asset:
+   `CargoEarthCoop-0.15.0-coop.2.zip` (everything inside) and English install instructions as the release body.
+   No separate checksum asset is uploaded: GitHub shows the zip's SHA-256 next to the asset and exposes it as the
+   asset `digest`, which the updater verifies automatically.
 5. Players get the new client mod from the server's `Resources/Client` when they join (or install it manually); the host
    only needs the updater below (or extract the release bundle into the server directory once).
 
@@ -36,14 +38,14 @@ Python 3.9+, standard library only. It reads `updater.json` (see `host-updater.e
 | `server_dir` | BeamMP server directory (contains `Resources/`); relative paths are relative to the config file |
 | `repo` | GitHub `OWNER/REPO` – uses `https://api.github.com/repos/<repo>/releases/latest` |
 | `feed_url` | alternative to `repo`: URL returning `{"version":"0.15.0-coop.2","url":"https://.../bundle.zip","sha256":"..."}` |
-| `asset_name` | optional exact asset filename; default: the release zip whose name starts with `cargo-earth-coop` |
+| `asset_name` | optional exact asset filename; default: `CargoEarthCoop-<version>.zip` (also accepts old `cargo-earth-coop-*.zip`) |
 | `interval_seconds` | loop period (default 900 s, minimum 30) |
 | `restart_command` | optional list, e.g. `["C:/BeamMP-Server/restart-server.cmd"]`; run in `server_dir` after an update |
 | `keep_backups` | how many `coop-updater-backups/<old>__<new>__<time>/` backups to keep (default 3) |
 | `log_file` | log path relative to the config file (default `coop-updater.log`) |
 
-What it does on a new release: compares `X.Y.Z-coop.N` versions, downloads the bundle zip, verifies the SHA-256 from the
-release's asset digest / `.sha256` asset (or the feed), checks the zip is safe and contains the plugin and client zip,
+What it does on a new release: compares `X.Y.Z-coop.N` versions, downloads `CargoEarthCoop-<version>.zip`, verifies the
+SHA-256 from the release asset's `digest` / `.sha256` asset (or the feed), checks the zip is safe and contains the plugin and client zip,
 backs up the current `main.lua` and `Resources/Client/cargo_earth_coop_*.zip`, replaces the plugin and client zip
 (removing old co-op client zips), and leaves `data/state.json`, other plugins and other client mods untouched. If
 anything fails, the server files are not changed.

@@ -30,12 +30,11 @@ On the Work tab you get the **Co-op shared board** card (online players, open of
 
 ## Install (players and host)
 
-> The full host bundle is on the [Releases](https://github.com/topofarasakatower/cargo-earth-coop/releases/latest) page of this repository:
-> `cargo-earth-coop-<version>.zip` (+ `.sha256`). Do not use the stock Cargo Earth release downloads for the co-op mod — those are the original single-player mod and installer by themazzy.
+> **Download ONE file from [Releases](https://github.com/topofarasakatower/cargo-earth-coop/releases/latest): `CargoEarthCoop-<version>.zip`.** It contains everything — the server plugin, the patched client mod, the host auto-updater and the docs. Ignore GitHub's auto-generated "Source code" links and do not download separate checksum files: SHA-256 is shown next to the asset by GitHub and checked automatically by the updater. Do not use the stock Cargo Earth release downloads for the co-op mod — those are the original single-player mod and installer by themazzy.
 
 ### Host (BeamMP server owner)
 
-1. Download the latest `cargo-earth-coop-<version>.zip` from [Releases](https://github.com/topofarasakatower/cargo-earth-coop/releases/latest).
+1. Download the latest `CargoEarthCoop-<version>.zip` from [Releases](https://github.com/topofarasakatower/cargo-earth-coop/releases/latest).
 2. Extract it into your BeamMP server directory (where `BeamMP-Server.exe` lives). It places:
    - `Resources/Server/CargoEarthCoop/main.lua` — the co-op server plugin (one file),
    - `Resources/Server/CargoEarthCoop/data/` — board state directory,
@@ -74,8 +73,8 @@ CargoEarthCoop server plugin: board, claims, convoys, presence, TTL sweep, state
 
 ## Releases and updates
 
-- Build locally: `npm install`, `npm run build` → `dist/cargo-earth-coop-<version>/` and `.zip` (client zip + server bundle, version consistency checked).
-- Publish: bump the version in `package.json` / `core.lua` / `coop.lua` / server `addon`, commit, tag `v0.15.0-coop.N`, push tags. The `.github/workflows/coop-release.yml` workflow runs the tests, builds the bundle and publishes a GitHub Release with SHA-256 files.
+- Build locally: `npm install`, `npm run build` → `dist/CargoEarthCoop-<version>/` and `dist/CargoEarthCoop-<version>.zip` (client zip + server bundle, version consistency checked).
+- Publish: bump the version in `package.json` / `core.lua` / `coop.lua` / server `addon`, commit, tag `v0.15.0-coop.N`, push tags. The `.github/workflows/coop-release.yml` workflow runs the tests, builds the single `CargoEarthCoop-<version>.zip` bundle and publishes a GitHub Release with the English install instructions.
 - Host auto-update: `host-updater.py --config updater.json --once` (or every 15 min via a scheduled task) checks the latest release for `topofarasakatower/cargo-earth-coop`, verifies the bundle, backs up the old plugin/client zip, applies the new ones and leaves `data/state.json` and other mods untouched.
 - Players get the new client zip from the server's `Resources/Client` on join (or manually from the release).
 

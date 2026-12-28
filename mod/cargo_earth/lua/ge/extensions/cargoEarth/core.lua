@@ -1539,8 +1539,14 @@ function M.take(i) takeJob(S.offers[i]) end
 
 -- co-op: take a job supplied by the shared board (true when it was added to S.orders)
 function M.takeJob(j)
-  if type(j) == 'table' and j.taxi and S.mode ~= 'taxi' and not S.job and not S.career.employment then M.setMode('taxi') end
   local n = #S.orders
+  if type(j) == 'table' and j.taxi and S.mode ~= 'taxi' and not S.job and not S.career.employment then
+    -- switch work mode only when takeJob will accept the ride: a refused claim must not move the player out of their
+    -- work mode and throw away the offers they had
+    local ready = not S.pendingCareer and not S.parts and not (S.career.garage.car and S.career.garage.car.loaner)
+    local state = ready and M.taxiState(true) or nil
+    if state and state.eligible and state.seats >= (tonumber(j.taxi.people) or 1) then M.setMode('taxi') end
+  end
   takeJob(j)
   return #S.orders > n
 end

@@ -1,4 +1,5 @@
 -- Cargo Earth Co-op: pure helpers for turning a local offer into a shared board descriptor.
+local towRules = require('cargoEarth/tow')
 local P = {}
 
 -- Deep copy containing only plain JSON-safe data: tables with string/number keys and
@@ -37,6 +38,22 @@ function P.descriptor(mode, job)
   clean.coop = nil
   clean.paymentId = nil
   clean.startedAt = nil
+  -- A published tow job carries no borrowed-trailer legs: those depend on the claimer's own trailer and position, and
+  -- takeJob adds them for each claimer (leader or convoy joiner). tow.borrow keeps the pre-borrow numbers in tow.base.
+  if type(clean.tow) == 'table' and clean.tow.borrow then
+    local base = type(clean.tow.base) == 'table' and clean.tow.base or nil
+    if base then
+      clean.pay = tonumber(base.pay) or clean.pay
+      clean.minutes = tonumber(base.minutes) or clean.minutes
+      clean.pickupKm = tonumber(base.pickupKm)
+    elseif towRules.CLASSES[clean.tow.class] then
+      local km = tonumber(clean.km) or 0
+      clean.pay = towRules.pay(clean.tow.class, km)
+      clean.minutes = towRules.minutes(clean.tow.class, km, 0)
+      clean.pickupKm = nil
+    end
+    clean.tow.borrow, clean.tow.stage, clean.tow.base, clean.borrowKm = nil, nil, nil, nil
+  end
   local title = tostring(clean.cargoName or clean.cargo or 'Job')
   local kind, convoyable, reqs
   if type(job.taxi) == 'table' then

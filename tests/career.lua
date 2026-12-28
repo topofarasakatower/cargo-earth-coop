@@ -7986,3 +7986,49 @@ test('a damage snapshot given up: its late file is removed later, and old games\
   FS = oldFS
   package.loaded['cargoEarth/damage'] = nil
 end)
+
+test('Co-op taxi claim switches to Taxi only when the ride can be taken', function()
+  local core, s = fresh()
+  s.fidx = food.index({restaurants = {}, cats = {}, tile = 0.05}, everywhere)
+  s.autoIdx = fuel.index()
+  fuel.addArea(s.autoIdx, 'taxi', sightRows())
+  s.idx = nil
+  freeSeats = 3
+  vehicle.model, vehicle.bodyStyle, s.career.garage.car.model = 'pigeon', 'Hatchback', 'pigeon'
+  core.setMode('taxi')
+  core.generate()
+  local ride = s.offers[1] and copy(s.offers[1])
+  assert(ride and ride.taxi, 'a taxi ride to inject')
+  ride.taxi.people = 2
+  ride.coop = { boardId = '5' }
+  -- courier mode with its own offers and no active job
+  core.setMode('courier')
+  local sentinel = { { id = 'courier-offer' } }
+  s.offers = sentinel
+  -- not a taxi vehicle: refused, stays in courier with the offers untouched
+  vehicle.model, vehicle.bodyStyle, s.career.garage.car.model = 'citybus', 'Bus', 'citybus'
+  assert(core.takeJob(copy(ride)) == false)
+  assert(s.mode == 'courier' and s.offers == sentinel and #s.orders == 0 and not s.job)
+  -- eligible car but too few seats: refused, stays in courier
+  vehicle.model, vehicle.bodyStyle, s.career.garage.car.model = 'pigeon', 'Hatchback', 'pigeon'
+  freeSeats = 1
+  assert(core.takeJob(copy(ride)) == false)
+  assert(s.mode == 'courier' and s.offers == sentinel and #s.orders == 0)
+  -- a loaner car cannot take co-op work: refused
+  freeSeats = 3
+  s.career.garage.car.loaner = true
+  assert(core.takeJob(copy(ride)) == false)
+  assert(s.mode == 'courier' and s.offers == sentinel and #s.orders == 0)
+  s.career.garage.car.loaner = nil
+  -- an active job blocks: refused
+  s.job = { id = 'active' }
+  s.orders = { { job = s.job, phase = 'toPickup' } }
+  assert(core.takeJob(copy(ride)) == false)
+  assert(s.mode == 'courier' and s.offers == sentinel and #s.orders == 1)
+  s.job, s.orders, s.phase = nil, {}, 'idle'
+  -- eligible car with room: switches to Taxi and takes the ride
+  assert(core.takeJob(copy(ride)) == true)
+  assert(s.mode == 'taxi' and s.job and s.job.taxi and s.orders[1].job.coop.boardId == '5')
+  assert(s.offers ~= sentinel, 'offers were regenerated for the new work mode')
+  freeSeats = nil
+end)

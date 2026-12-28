@@ -177,6 +177,10 @@ end
 -- The ride to the workshop and on to the car is paid at BORROW_RATE and timed.
 function M.borrow(job, lat, lon)
   local c = M.CLASSES[job.tow.class]
+  -- keep the ride as it was before the borrowed-trailer legs: a shared board offer goes back to these numbers
+  if type(job.tow.base) ~= 'table' then
+    job.tow.base = { pay = job.pay, minutes = job.minutes, pickupKm = job.pickupKm }
+  end
   local toShop = jobs.km(lat, lon, job.to.g[1], job.to.g[2]) * jobs.ROAD_FACTOR
   local empty = toShop + job.km                        -- to the workshop, then from there to the car
   job.tow.borrow, job.tow.stage = true, 'shop'

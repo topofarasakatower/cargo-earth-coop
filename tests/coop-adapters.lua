@@ -17,7 +17,7 @@ assert(taxi.job.paymentId == nil and taxi.job.startedAt == nil and taxi.job.taxi
 local one = P.descriptor('taxi', { cargoName = 'Passenger', taxi = { people = 1 }, pay = 50, km = 2,
   from = { n = 'A', g = { 50, 14 } }, to = { n = 'B', g = { 50.1, 14.1 } } })
 assert(one.summary.requirements == 'Taxi, 1 seat')
-local towJob = { id = 'tow:1', kind = 'tow', cargoName = 'Tow a broken-down car', tow = { class = 'light', cars = { 'covet' }, wrecks = { 'front' }, borrow = true },
+local towJob = { id = 'tow:1', kind = 'tow', cargoName = 'Tow a broken-down car', tow = { class = 'light', cars = { 'covet' }, wrecks = { 'front' } },
   from = { id = 'tow:1', n = 'Roadside', g = { 50, 14 } }, to = { id = 'garage:1', n = 'Workshop', g = { 50.1, 14.1 } }, passenger = nil,
   pay = 300, km = 12, paymentId = 'x' }
 local tow = assert(P.descriptor('trucking', towJob))
@@ -77,3 +77,38 @@ deliverA('ceCoopClaimResult', { boardId = '5', ok = true, job = taxiJob })
 assert(#takenA == 1 and takenA[1].id == taxiJob.id .. ':coop:5' and takenA[1].coop.boardId == '5' and takenA[1].coop.convoyId == nil)
 assert(countA('ceCoopBoardClose') == 0 and coopA.phoneState().pending == false)
 print('coop-adapters task2 ok')
+
+-- Review fixes: a published tow job has no borrowed-trailer legs; each claimer adds them for its own trailer/position
+local towRules = require('cargoEarth/tow')
+local function makeTow(pay, minutes, pickupKm)
+  return { id = 'tow:9', kind = 'tow', cargoName = 'Tow a broken-down car', trailer = 'cartrailer', km = 12,
+    tow = { class = 'light', cars = { 'covet' }, wrecks = { 'front' } },
+    from = { id = 'tow:9', n = 'Roadside', g = { 50, 14 } }, to = { id = 'garage:1', n = 'Workshop', g = { 50.1, 14.1 } },
+    pay = pay, minutes = minutes, pickupKm = pickupKm, paymentId = 'x', startedAt = 9 }
+end
+local basePay, baseMinutes = towRules.pay('light', 12), towRules.minutes('light', 12, 3)
+local pubTow = makeTow(basePay, baseMinutes, 3)
+towRules.borrow(pubTow, 50, 14)   -- publisher has no trailer coupled: workshop is 3 straight km away
+assert(pubTow.tow.borrow == true and pubTow.tow.stage == 'shop' and pubTow.pay > basePay)
+assert(pubTow.tow.base.pay == basePay and pubTow.tow.base.minutes == baseMinutes and pubTow.tow.base.pickupKm == 3)
+local td = assert(P.descriptor('trucking', pubTow))
+assert(td.kind == 'tow' and td.convoyable == true)
+assert(td.job.tow.borrow == nil and td.job.tow.stage == nil and td.job.tow.base == nil and td.job.borrowKm == nil)
+assert(td.job.pay == basePay and td.job.minutes == baseMinutes and td.job.pickupKm == 3 and td.summary.pay == basePay)
+-- a trailerless claimer / convoy joiner gets the legs computed from their own position on their own copy only
+local joinTow = assert(P.joinJob('c9', td.job))
+towRules.borrow(joinTow, 51, 15)
+assert(joinTow.tow.borrow == true and joinTow.tow.stage == 'shop' and joinTow.pay > basePay and joinTow.tow.base.pay == basePay)
+assert(td.job.tow.borrow == nil and td.job.pay == basePay, 'the board copy stays un-borrowed for the next joiner')
+assert(pubTow.tow.borrow == true and pubTow.pay > basePay, 'the publisher offer is untouched')
+-- legacy board payload without tow.base falls back to the pure tow rules
+local legacy = makeTow(999, 999, 40)
+legacy.tow.borrow, legacy.tow.stage, legacy.borrowKm = true, 'shop', 20
+local ld = assert(P.descriptor('trucking', legacy))
+assert(ld.job.tow.borrow == nil and ld.job.pay == basePay and ld.job.minutes == towRules.minutes('light', 12, 0))
+assert(ld.job.pickupKm == nil and ld.job.borrowKm == nil)
+-- non-borrowed tow offers publish as they are (claimer with own trailer adds nothing)
+local ownTow = makeTow(basePay, baseMinutes, 3)
+local od = assert(P.descriptor('trucking', ownTow))
+assert(od.job.pay == basePay and od.job.minutes == baseMinutes and od.job.pickupKm == 3 and od.job.tow.borrow == nil)
+print('coop-adapters review ok')

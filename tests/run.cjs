@@ -124,8 +124,8 @@ run(fs.readFileSync('tests/coop-adapters.lua', 'utf8'), 'tests/coop-adapters.lua
 }
 {
   const src = fs.readFileSync('mod/cargo_earth/lua/ge/extensions/cargoEarth/core.lua', 'utf8')
-  if (!/function M\.takeJob\(j\)\s*\n\s*if type\(j\) == 'table' and j\.taxi and S\.mode ~= 'taxi' and not S\.job and not S\.career\.employment then M\.setMode\('taxi'\) end/.test(src)) {
-    throw new Error('M.takeJob must switch to taxi mode before injecting a claimed taxi ride')
+  if (!/function M\.takeJob\(j\)[\s\S]{0,900}?S\.mode ~= 'taxi'[\s\S]{0,500}?M\.taxiState\(true\)[\s\S]{0,300}?M\.setMode\('taxi'\)/.test(src)) {
+    throw new Error('M.takeJob must check the taxi ride can be accepted before switching to taxi mode')
   }
-  console.log('Co-op taxi injection: claimed taxi rides switch work mode first')
+  console.log('Co-op taxi injection: claimed taxi rides switch work mode only when they can be taken')
 }

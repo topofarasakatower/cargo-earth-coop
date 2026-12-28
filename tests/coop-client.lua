@@ -16,6 +16,13 @@ assert(td.kind == 'trucking' and td.convoyable == true and td.summary.requiremen
 assert(td.job.paymentId == nil and td.job.startedAt == nil and td.job.haul.gg == true)
 assert(P.descriptor('taxi', truck) == nil and select(2, P.descriptor('taxi', truck)) == 'bad_job')
 assert(P.descriptor('courier', { from = {} }) == nil)
+-- jobs tied to the publisher's own trailer or company shift cannot be handed to another player
+local ownTrailer = { id = 't1', from = { n = 'A', g = { 50, 14 } }, to = { n = 'B', g = { 50.1, 14.1 } },
+  cargoName = 'Sofa', km = 10, pay = 500, haul = { tier = 'trailer', pool = 'rig-9', family = 'utility' } }
+assert(P.descriptor('trucking', ownTrailer) == nil and select(2, P.descriptor('trucking', ownTrailer)) == 'unsupported')
+local shift = { id = 's1', from = { n = 'A', g = { 50, 14 } }, to = { n = 'B', g = { 50.1, 14.1 } },
+  cargoName = 'Parcel', km = 5, pay = 90, companyShift = 'c7' }
+assert(P.descriptor('courier', shift) == nil and select(2, P.descriptor('courier', shift)) == 'unsupported')
 -- descriptor sanitization does not mutate original
 assert(type(j.fn) == 'function')
 -- claimJob

@@ -32,6 +32,8 @@ function P.descriptor(mode, job)
   local kind
   if mode == 'courier' then kind = 'courier' elseif mode == 'trucking' then kind = 'trucking' else return nil, 'bad_job' end
   if not validPoint(job.from) or not validPoint(job.to) then return nil, 'bad_job' end
+  -- a company shift and a haul on the publisher's own trailer pool only work for the player they belong to
+  if job.companyShift or (type(job.haul) == 'table' and job.haul.pool) then return nil, 'unsupported' end
   local clean = P.sanitize(job)
   clean.coop = nil
   clean.paymentId = nil

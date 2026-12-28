@@ -110,6 +110,11 @@ The suite runs in Node with fengari (Lua 5.3 in JS) plus Node-side checks. Co-op
   - BeamMP/BeamNG.Earth client event payload limits (a full job JSON can be a few KB; publish batches are capped at `maxPublishBytes`).
   - Availability and behaviour of `jsonEncode`/`jsonDecode` in the BeamMP client environment alongside BeamNG.Earth (Earth's own `mpsession.lua` already uses JSON, but the co-op event path is untested in-game).
   - Whether BeamMP's `onPlayerDisconnect` and `MP.CreateEventTimer` signatures match the wiring here.
+  - Whether BeamMP event size limits accept a publish batch up to `maxPublishBytes` (65536 bytes); when a batch is too large the client shows "Offers are too large to publish." and nothing is replaced on the board.
+- Jobs tied to the publisher's own trailer (`haul.pool`, e.g. trailer home deliveries / own-trailer hauls) and company shifts are not published to the shared board, because they only work for the player who owns that equipment or shift.
+- Offers already on the board stay claimable until their TTL (`offerTtlSeconds`, default 10 min) even if the publisher takes another job or leaves their car; a claimed snapshot is self-contained and is re-validated against the claimer's own vehicle and career when taken.
+- Player identity is the server's name+IP key fallback (`CE.playerKey`); two players behind the same IP with the same name would share a key and could replace each other's open offers.
+- **Refresh offers** regenerates the local offer batch (same rules as the phone's normal offer ping) and republishes it to the board.
 - Convoy mode, shared route objectives, taxi/bus/coach/tow sharing, automatic packaging/install, and a two-client acceptance run are planned for phases 2–4.
 - Personal-to-personal used-car selling to another player is not part of v1; the stock buy-damaged → repair → resell loop in the personal career is unchanged and works in co-op.
 - Compatibility: tested in Node/fengari; Lua bitwise ops were avoided on the client path for fengari 0.1.5.

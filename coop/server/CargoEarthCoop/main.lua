@@ -249,8 +249,11 @@ end
 
 function CE.runtime:broadcastBoard()
   local msg = { rev = self.state.rev, board = CE.summaryView(self.state), online = self:onlineList() }
-  for pid in pairs(self.sessions) do self:send(pid, 'ceCoopBoard', msg) end
+  for _, s in pairs(self.sessions) do self:send(s.pid, 'ceCoopBoard', msg) end
 end
+
+-- Sessions are keyed by the pid as text so a numeric pid in one event and its string form in another still match.
+local function pidKey(pid) return tostring(pid) end
 
 function CE.runtime:hasSessionKey(key)
   for _, s in pairs(self.sessions) do if s.key == key then return true end end
@@ -266,7 +269,7 @@ function CE.runtime:onHello(pid, data)
   end
   local name = nameOf(self.mp, pid)
   local key = CE.playerKey(name, ipOf(self.mp, pid))
-  self.sessions[pid] = { key = key, name = name }
+  self.sessions[pidKey(pid)] = { pid = pid, key = key, name = name }
   self.offlineSince[key] = nil
   local st = self.state
   self:send(pid, 'ceCoopWelcome', { proto = cfg.proto, serverId = st.serverId, playerKey = key,
@@ -276,7 +279,7 @@ function CE.runtime:onHello(pid, data)
 end
 
 function CE.runtime:onBoardPublish(pid, data)
-  local s = self.sessions[pid]; if not s then return end
+  local s = self.sessions[pidKey(pid)]; if not s then return end
   local msg = self:decode(data); if not msg or type(msg.offers) ~= 'table' then return end
   local okEnc, enc = pcall(self.util.JsonEncode, msg)
   if okEnc and type(enc) == 'string' and #enc > self.config.maxPublishBytes then
@@ -290,23 +293,23 @@ function CE.runtime:onBoardPublish(pid, data)
 end
 
 function CE.runtime:onBoardClaim(pid, data)
-  local s = self.sessions[pid]; if not s then return end
+  local s = self.sessions[pidKey(pid)]; if not s then return end
   local msg = self:decode(data); if not msg then return end
   local id = tostring(msg.boardId)
   local before = self.state.rev
   local ok, res = CE.claim(self.state, s.key, s.name, id, self.nowFn(), self.config)
   if ok then
-    self:send(pid, 'ceCoopClaimResult', { boardId = id, ok = true, job = res })
+    self:send(s.pid, 'ceCoopClaimResult', { boardId = id, ok = true, job = res })
     self:persist()
     self:broadcastBoard()
   else
-    self:send(pid, 'ceCoopClaimResult', { boardId = id, ok = false, err = res })
+    self:send(s.pid, 'ceCoopClaimResult', { boardId = id, ok = false, err = res })
     if self.state.rev ~= before then self:persist(); self:broadcastBoard() end
   end
 end
 
 function CE.runtime:onBoardClose(pid, data)
-  local s = self.sessions[pid]; if not s then return end
+  local s = self.sessions[pidKey(pid)]; if not s then return end
   local msg = self:decode(data); if not msg then return end
   local outcome = msg.outcome
   if outcome ~= 'delivered' and outcome ~= 'canceled' and outcome ~= 'failed' then return end
@@ -316,8 +319,9 @@ function CE.runtime:onBoardClose(pid, data)
 end
 
 function CE.runtime:onDisconnect(pid)
-  local s = self.sessions[pid]; if not s then return end
-  self.sessions[pid] = nil
+  local pk = pidKey(pid)
+  local s = self.sessions[pk]; if not s then return end
+  self.sessions[pk] = nil
   if not self:hasSessionKey(s.key) then self.offlineSince[s.key] = self.nowFn() end
   self:broadcastBoard()
 end

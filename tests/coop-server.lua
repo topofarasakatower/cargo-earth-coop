@@ -233,4 +233,18 @@ assert(mp.sent[#mp.sent].event == 'ceCoopBoardError' and mp.sent[#mp.sent].data.
 mp.sent = {}
 rt2:onBoardPublish(1, { offers = { { kind = '' } } })
 assert(mp.sent[#mp.sent].event == 'ceCoopBoardError' and mp.sent[#mp.sent].data.err == 'bad_descriptor')
+-- a pid sent as a string in a later event still matches the session opened under its numeric pid
+mp.names[7] = 'Cara'; mp.ips[7] = '10.0.0.3'
+rt2:onHello(7, { proto = 1, addon = '0.15.0-coop.1' })
+rt2:onBoardPublish('7', { offers = { desc } })
+local pidBoard = rt2.state.offers[#rt2.state.offers].boardId
+mp.sent = {}
+rt2:onBoardClaim('7', { boardId = pidBoard })
+assert(mp.sent[1] and mp.sent[1].event == 'ceCoopClaimResult' and mp.sent[1].data.ok == true and mp.sent[1].pid == 7)
+mp.sent = {}
+rt2:onBoardClose('7', { boardId = pidBoard, outcome = 'delivered' })
+assert(#mp.sent >= 1 and mp.sent[1].event == 'ceCoopBoard')
+mp.sent = {}
+rt2:onDisconnect('7')
+assert(#mp.sent == 1 and mp.sent[1].event == 'ceCoopBoard' and rt2.offlineSince[CE.playerKey('Cara', '10.0.0.3')] == 1)
 print('coop-server task5 ok')

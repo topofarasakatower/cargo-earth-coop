@@ -111,5 +111,6 @@ run(fs.readFileSync('tests/coop-client.lua', 'utf8'), 'tests/coop-client.lua')
     ["a == 'coopTake'", 'phoneAction coopTake'],
     ["a == 'coopRefresh'", 'phoneAction coopRefresh'],
   ]) if (!src.includes(needle)) throw new Error('co-op phone hook missing (' + label + '): ' + needle)
+  if (!/a == 'coopRefresh'[\s\S]{0,500}?M\.generate\(\)/.test(src)) throw new Error('coopRefresh must regenerate local offers before publishing')
   console.log('Co-op phone state and actions wired')
 }

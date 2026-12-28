@@ -44,11 +44,13 @@ try {
   assert(client['lua/ge/extensions/cargoEarth/core.lua'].toString('utf8').includes("M.VERSION = '" + res.version + "'"))
   // server bundle layout
   for (const rel of ['Resources/Server/CargoEarthCoop/main.lua', 'Resources/Server/CargoEarthCoop/data/.keep',
-    'Resources/Client/' + name, 'README.md', 'ACCEPTANCE.md', 'PROMPT-OPENCODE-LT.md', 'LICENSE']) {
+    'Resources/Client/' + name, 'README.md', 'ACCEPTANCE.md', 'PROMPT-OPENCODE-LT.md', 'UPDATES.md',
+    'host-updater.py', 'host-updater.example.json', 'LICENSE']) {
     assert(fs.existsSync(path.join(out, rel)), 'bundle missing ' + rel)
   }
   const bundleZip = readZip(fs.readFileSync(res.zip))
-  for (const rel of ['Resources/Server/CargoEarthCoop/main.lua', 'Resources/Client/' + name, 'README.md', 'ACCEPTANCE.md', 'PROMPT-OPENCODE-LT.md', 'LICENSE']) {
+  for (const rel of ['Resources/Server/CargoEarthCoop/main.lua', 'Resources/Client/' + name, 'README.md', 'ACCEPTANCE.md',
+    'PROMPT-OPENCODE-LT.md', 'UPDATES.md', 'host-updater.py', 'host-updater.example.json', 'LICENSE']) {
     assert(bundleZip[rel], 'bundle zip missing ' + rel)
   }
   assert(bundleZip['Resources/Client/' + name].equals(fs.readFileSync(clientFile)))

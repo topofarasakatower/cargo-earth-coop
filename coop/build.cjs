@@ -136,7 +136,9 @@ function buildBundle(root, outDir) {
   const clientZip = path.join(dir, 'Resources', 'Client', 'cargo_earth_coop_' + version + '.zip')
   buildClientZip(root, clientZip)
   for (const [from, to] of [['coop/README.md', 'README.md'], ['coop/ACCEPTANCE.md', 'ACCEPTANCE.md'],
-    ['coop/PROMPT-OPENCODE-LT.md', 'PROMPT-OPENCODE-LT.md'], ['LICENSE', 'LICENSE']]) {
+    ['coop/PROMPT-OPENCODE-LT.md', 'PROMPT-OPENCODE-LT.md'], ['coop/UPDATES.md', 'UPDATES.md'],
+    ['coop/host-updater.py', 'host-updater.py'], ['coop/host-updater.example.json', 'host-updater.example.json'],
+    ['LICENSE', 'LICENSE']]) {
     fs.copyFileSync(path.join(root, from), path.join(dir, to))
   }
   const files = listFiles(dir)

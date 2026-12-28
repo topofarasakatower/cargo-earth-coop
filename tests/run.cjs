@@ -90,6 +90,22 @@ run(`CARGO_EARTH_ROOT = ${JSON.stringify(base)}`, 'test-root')
 run(fs.readFileSync('tests/coop-adapters.lua', 'utf8'), 'tests/coop-adapters.lua')
 require('./coop-build.cjs')
 {
+  // Host updater (Python): run its unit tests when a Python 3 interpreter is available.
+  const { spawnSync } = require('child_process')
+  let py = null
+  for (const c of ['python', 'python3']) {
+    const probe = spawnSync(c, ['--version'], { encoding: 'utf8' })
+    if (!probe.error && probe.status === 0) { py = c; break }
+  }
+  if (!py) {
+    console.log('coop-updater: skipped (python not found)')
+  } else {
+    const r = spawnSync(py, ['-m', 'unittest', 'tests.test_coop_updater'], { cwd: base, encoding: 'utf8' })
+    if (r.status !== 0) throw new Error('coop-updater tests failed:\n' + (r.stderr || '') + (r.stdout || ''))
+    console.log('coop-updater ok')
+  }
+}
+{
   // The dash phone screen must be lit like the game's own screens: the page only as the emissive map (as base colour
   // too, the cabin light shaded it grey and washed out) at a fixed brightness in nits.
   const mats = JSON.parse(fs.readFileSync('mod/cargo_earth/vehicles/common/cargo_earth_phone/cargo_earth_phone.materials.json', 'utf8'))

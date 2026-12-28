@@ -41,6 +41,8 @@ Build output (under `dist/`, git-ignored):
   Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip
   README.md                                      this file
   ACCEPTANCE.md                                  two-client acceptance checklist
+  UPDATES.md                                     how to publish a release and run the host auto-updater
+  host-updater.py + host-updater.example.json    host auto-updater (Python 3.9+, stdlib)
   PROMPT-OPENCODE-LT.md                          Lithuanian prompt for an AI agent (OpenCode) to install the bundle
   LICENSE                                        MIT (modified Cargo Earth, original copyright preserved)
   ```
@@ -139,6 +141,7 @@ The suite runs in Node with fengari (Lua 5.3 in JS) plus Node-side checks. Co-op
 - `tests/coop-build.cjs` - phase 4 build tests: version agreement and loud `VERSION_ERROR` on drift, zip round-trip/binary/path-safety/backslash normalisation, client zip contents and absence of any original/stock cargo_earth zip, bundle folder and bundle zip layout, deterministic rebuild.
 - `tests/phone.cjs` – phone template/action assertions for the co-op card (`s.coop`, **Take**, **Refresh offers**, **Convoys**, **Join**, status messages).
 - `coop/ACCEPTANCE.md` – the host + two-client manual acceptance checklist.
+- `coop/UPDATES.md` + `tests/test_coop_updater.py` – releasing updates (`.github/workflows/coop-release.yml` publishes the bundle on a `v*` tag) and the host auto-updater (`host-updater.py`: GitHub Releases or a custom `feed_url`, SHA-256 check, backup + atomic file replace, old co-op client zips removed, `data/state.json` untouched, optional restart command).
 
 ## Known limitations and open in-game items
 

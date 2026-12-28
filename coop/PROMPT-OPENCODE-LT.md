@@ -41,6 +41,16 @@ visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/C
      savavališkai.
 8. Nepaleisk BeamNG iš naujo be mano sutikimo; tiesiog pasakyk, kad reikia visiškai restartuoti BeamNG.
 
+## Automatiniai atnaujinimai (jei aš duosiu GitHub repo `OWNER/REPO`)
+
+9. Šalia yra `host-updater.py`, `host-updater.example.json`, `UPDATES.md`. Jei nurodysiu savo GitHub repo ir noriu
+   auto-atnaujinimų: sukurk `%LOCALAPPDATA%\CargoEarth\coop-updater\`, nukopijuok ten `host-updater.py`, pagal pavyzdį
+   sukurk `updater.json` (`server_dir` = rastas BeamMP serverio aplankas, `repo` = mano `OWNER/REPO`,
+   `restart_command` palik tuščią arba įrašyk mano serverio restarto komandą), paleisk
+   `python host-updater.py --config updater.json --check`, tada įregistruok Windows scheduled task kas 15 min
+   (komanda yra `UPDATES.md`) ir pranešk, ar įregistravo. Jei repo nenurodžiau – tiesiog pasakyk, kad updaterį galima
+   įjungti vėliau, ir nekurkk scheduled task.
+
 ## Ko NEDARYTI
 
 - Neįdiek originalaus (nepakeisto) `cargo_earth` modo kartu su pakeistuoju.

@@ -1,0 +1,41 @@
+name: Co-op release
+
+# Push a co-op version tag (v0.15.0-coop.2, ...) to build and publish the host bundle + client mod zip.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tests
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          python -m unittest tests.test_coop_updater
+      - name: Build bundle
+        run: npm run build
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum cargo-earth-coop-*.zip > cargo-earth-coop.sha256
+          cat cargo-earth-coop.sha256
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/cargo-earth-coop-*.zip
+            dist/cargo-earth-coop.sha256

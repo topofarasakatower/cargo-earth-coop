@@ -352,6 +352,8 @@ function CE.runtime:boot()
   if self.state then return true end
   local st, src = CE.loadState(self.fs, self.path, self.util.JsonDecode)
   if st then
+    st.convoys = type(st.convoys) == 'table' and st.convoys or {}
+    st.convoySeq = type(st.convoySeq) == 'number' and st.convoySeq or 0
     self.state = st
     if src == 'bak' then
       self.log('[CargoEarthCoop] state.json unreadable; restored from state.json.bak')
@@ -380,8 +382,32 @@ function CE.runtime:onlineList()
   return list
 end
 
+function CE.runtime:announce(text)
+  if self.config.announce == true and type(self.mp.SendChatMessage) == 'function' then
+    pcall(self.mp.SendChatMessage, -1, '[Cargo Earth] ' .. tostring(text))
+  end
+end
+
+function CE.runtime:convoyTitles()
+  local t = {}
+  for _, c in ipairs(self.state.convoys or {}) do
+    t[c.convoyId] = (c.summary and c.summary.title) or 'convoy'
+  end
+  return t
+end
+
+function CE.runtime:announceEnded(before)
+  local present = {}
+  for _, c in ipairs(self.state.convoys or {}) do present[c.convoyId] = true end
+  local ids = {}
+  for id in pairs(before) do if not present[id] then ids[#ids + 1] = id end end
+  table.sort(ids)
+  for _, id in ipairs(ids) do self:announce('Convoy ended: ' .. tostring(before[id])) end
+end
+
 function CE.runtime:broadcastBoard()
-  local msg = { rev = self.state.rev, board = CE.summaryView(self.state), online = self:onlineList() }
+  local msg = { rev = self.state.rev, board = CE.summaryView(self.state), convoys = CE.convoyView(self.state),
+    online = self:onlineList() }
   for _, s in pairs(self.sessions) do self:send(s.pid, 'ceCoopBoard', msg) end
 end
 
@@ -404,10 +430,12 @@ function CE.runtime:onHello(pid, data)
   local key = CE.playerKey(name, ipOf(self.mp, pid))
   self.sessions[pidKey(pid)] = { pid = pid, key = key, name = name }
   self.offlineSince[key] = nil
+  if CE.convoyReconnect(self.state, key, self.nowFn()) then self:persist() end
   local st = self.state
   self:send(pid, 'ceCoopWelcome', { proto = cfg.proto, serverId = st.serverId, playerKey = key,
-    rev = st.rev, board = CE.summaryView(st), online = self:onlineList(),
-    config = { offerTtlSeconds = cfg.offerTtlSeconds, maxOffersPerPublisher = cfg.maxOffersPerPublisher } })
+    rev = st.rev, board = CE.summaryView(st), convoys = CE.convoyView(st), online = self:onlineList(),
+    config = { offerTtlSeconds = cfg.offerTtlSeconds, maxOffersPerPublisher = cfg.maxOffersPerPublisher,
+      convoyTtlSeconds = cfg.convoyTtlSeconds, maxConvoySize = cfg.maxConvoySize } })
   self:broadcastBoard()
 end
 
@@ -430,10 +458,17 @@ function CE.runtime:onBoardClaim(pid, data)
   local msg = self:decode(data); if not msg then return end
   local id = tostring(msg.boardId)
   local before = self.state.rev
-  local ok, res = CE.claim(self.state, s.key, s.name, id, self.nowFn(), self.config)
+  local ok, res, conv = CE.claim(self.state, s.key, s.name, id, self.nowFn(), self.config)
   if ok then
-    self:send(s.pid, 'ceCoopClaimResult', { boardId = id, ok = true, job = res })
+    self:send(s.pid, 'ceCoopClaimResult', { boardId = id, ok = true, job = res, convoyId = conv })
     self:persist()
+    if conv then
+      local title = 'convoy'
+      for _, c in ipairs(self.state.convoys or {}) do
+        if c.convoyId == conv then title = (c.summary and c.summary.title) or title; break end
+      end
+      self:announce(s.name .. ' started a convoy: ' .. tostring(title))
+    end
     self:broadcastBoard()
   else
     self:send(s.pid, 'ceCoopClaimResult', { boardId = id, ok = false, err = res })
@@ -447,21 +482,65 @@ function CE.runtime:onBoardClose(pid, data)
   local outcome = msg.outcome
   if outcome ~= 'delivered' and outcome ~= 'canceled' and outcome ~= 'failed' then return end
   local before = self.state.rev
+  local titles = self:convoyTitles()
   local ok = CE.close(self.state, s.key, msg.boardId, outcome, self.nowFn(), self.config)
-  if ok and self.state.rev ~= before then self:persist(); self:broadcastBoard() end
+  if ok and self.state.rev ~= before then
+    self:persist(); self:announceEnded(titles); self:broadcastBoard()
+  end
 end
 
 function CE.runtime:onDisconnect(pid)
   local pk = pidKey(pid)
   local s = self.sessions[pk]; if not s then return end
   self.sessions[pk] = nil
-  if not self:hasSessionKey(s.key) then self.offlineSince[s.key] = self.nowFn() end
+  if not self:hasSessionKey(s.key) then
+    local now = self.nowFn()
+    self.offlineSince[s.key] = now
+    if CE.convoyDisconnect(self.state, s.key, now) then self:persist() end
+  end
   self:broadcastBoard()
 end
 
+function CE.runtime:onConvoyJoin(pid, data)
+  local s = self.sessions[pidKey(pid)]; if not s then return end
+  local msg = self:decode(data); if not msg then return end
+  local id = tostring(msg.convoyId or '')
+  local before = self:convoyTitles()
+  local revBefore = self.state.rev
+  local ok, res = CE.convoyJoin(self.state, s.key, s.name, id, self.nowFn(), self.config)
+  if ok then
+    self:send(s.pid, 'ceCoopConvoyJob', { convoyId = id, ok = true, job = res })
+    if self.state.rev ~= revBefore then
+      local title = 'convoy'
+      for _, c in ipairs(self.state.convoys or {}) do
+        if c.convoyId == id then title = (c.summary and c.summary.title) or title; break end
+      end
+      self:announce(s.name .. ' joined the convoy: ' .. tostring(title))
+      self:persist()
+      self:broadcastBoard()
+    end
+  else
+    self:send(s.pid, 'ceCoopConvoyJob', { convoyId = id, ok = false, err = res })
+    if self.state.rev ~= revBefore then self:persist(); self:announceEnded(before); self:broadcastBoard() end
+  end
+end
+
+function CE.runtime:onConvoyUpdate(pid, data)
+  local s = self.sessions[pidKey(pid)]; if not s then return end
+  local msg = self:decode(data); if not msg then return end
+  local before = self:convoyTitles()
+  local revBefore = self.state.rev
+  local ok = CE.convoyUpdate(self.state, s.key, tostring(msg.convoyId or ''), msg.status, self.nowFn(), self.config)
+  if ok and self.state.rev ~= revBefore then
+    self:persist(); self:announceEnded(before); self:broadcastBoard()
+  end
+end
+
 function CE.runtime:onSweep()
+  local before = self:convoyTitles()
   if CE.sweep(self.state, self.nowFn(), self.config, self.offlineSince) then
     self:persist()
+    self:announceEnded(before)
     self:broadcastBoard()
   end
 end
@@ -472,6 +551,8 @@ function CE_onHello(pid, data) if active then active:onHello(pid, data) end end
 function CE_onBoardPublish(pid, data) if active then active:onBoardPublish(pid, data) end end
 function CE_onBoardClaim(pid, data) if active then active:onBoardClaim(pid, data) end end
 function CE_onBoardClose(pid, data) if active then active:onBoardClose(pid, data) end end
+function CE_onConvoyJoin(pid, data) if active then active:onConvoyJoin(pid, data) end end
+function CE_onConvoyUpdate(pid, data) if active then active:onConvoyUpdate(pid, data) end end
 function CE_onDisconnect(pid) if active then active:onDisconnect(pid) end end
 function CE_onSweep() if active then active:onSweep() end end
 
@@ -487,6 +568,8 @@ function CE.install(MP, Util, opts)
   MP.RegisterEvent('ceCoopBoardPublish', 'CE_onBoardPublish')
   MP.RegisterEvent('ceCoopBoardClaim', 'CE_onBoardClaim')
   MP.RegisterEvent('ceCoopBoardClose', 'CE_onBoardClose')
+  MP.RegisterEvent('ceCoopConvoyJoin', 'CE_onConvoyJoin')
+  MP.RegisterEvent('ceCoopConvoyUpdate', 'CE_onConvoyUpdate')
   MP.RegisterEvent('onPlayerDisconnect', 'CE_onDisconnect')
   MP.RegisterEvent('ceCoopSweep', 'CE_onSweep')
   if MP.CreateEventTimer then MP.CreateEventTimer('ceCoopSweep', rt.config.sweepIntervalMs) end

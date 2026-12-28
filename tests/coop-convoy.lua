@@ -101,3 +101,98 @@ assert(#f.convoys == 1 and f.convoys[1].joinOpen == false and f.convoys[1].membe
 -- old phase-1 state without convoys/convoySeq validates
 assert(CE.validState({ schema = 1, serverId = 'x', rev = 0, seq = 0, offers = {} }) == true)
 print('coop-convoy task2 ok')
+
+-- Task 3: server runtime convoy events, broadcast views and chat announce
+local function memfs()
+  local files = {}
+  return { files = files, read = function(p) return files[p] end, write = function(p, s) files[p] = s; return true end,
+    remove = function(p) files[p] = nil end, rename = function(a, b) if files[a] == nil then return false end files[b] = files[a]; files[a] = nil; return true end }
+end
+local sent, chats = {}, {}
+local mp = { GetPlayerName = function(pid) return ({ [1] = 'Alice', [2] = 'Bob', [3] = 'Cara' })[pid] end,
+  GetPlayerIdentifiers = function(pid) return { ip = '10.0.0.' .. tostring(pid) } end,
+  TriggerClientEvent = function(pid, event, data) sent[#sent + 1] = { pid = pid, event = event, data = data } end,
+  SendChatMessage = function(pid, text) chats[#chats + 1] = { pid = pid, text = text } end }
+local util = { JsonEncode = function(t) return t end, JsonDecode = function(d) return d end }
+local now = 1000
+local rt = CE.newRuntime({ mp = mp, util = util, fs = memfs(), now = function() return now end, statePath = 'state.json', log = function() end })
+rt:boot()
+rt:onHello(1, { proto = 1, addon = '0.15.0-coop.1' })
+rt:onBoardPublish(1, { offers = { offer(1) } })
+sent = {}; chats = {}
+rt:onHello(2, { proto = 1, addon = '0.15.0-coop.1' })
+local welcome
+for _, m in ipairs(sent) do if m.event == 'ceCoopWelcome' and m.pid == 2 then welcome = m.data end end
+assert(welcome and type(welcome.convoys) == 'table' and welcome.config.convoyTtlSeconds == 7200 and welcome.config.maxConvoySize == 4)
+local bobKey = welcome.playerKey
+-- claim reply carries convoyId; broadcast has convoys with no leaderJob; chat announce on create
+sent = {}; chats = {}
+rt:onBoardClaim(2, { boardId = '1' })
+local claim, board
+for _, m in ipairs(sent) do
+  if m.event == 'ceCoopClaimResult' and m.pid == 2 then claim = m.data end
+  if m.event == 'ceCoopBoard' and m.pid == 1 then board = m.data end
+end
+assert(claim.ok == true and claim.convoyId == 'c1' and claim.job.id == 'j1')
+assert(board.rev and board.board[1].state == 'claimed' and #board.convoys == 1 and board.convoys[1].leaderJob == nil)
+assert(board.convoys[1].members[1].key == bobKey and board.convoys[1].members[1].status == 'joined')
+assert(#chats == 1 and chats[1].pid == -1 and chats[1].text:find('started a convoy', 1, true))
+-- Cara joins via runtime: reply ceCoopConvoyJob only to requester, broadcast to all, chat announce
+sent = {}; chats = {}
+rt:onConvoyJoin(1, { convoyId = 'c1' })
+local cj, b1, b2 = nil, nil, nil
+for _, m in ipairs(sent) do if m.event == 'ceCoopConvoyJob' and m.pid == 1 then cj = m.data end
+  if m.event == 'ceCoopBoard' and m.pid == 1 then b1 = m.data end
+  if m.event == 'ceCoopBoard' and m.pid == 2 then b2 = m.data end end
+assert(cj and cj.ok == true and cj.convoyId == 'c1' and cj.job.id == 'j1' and b1 and b2 and #b1.convoys[1].members == 2)
+assert(#chats == 1 and chats[1].text:find('joined the convoy', 1, true))
+-- join failure: full / gone / no session
+sent = {}
+rt:onConvoyJoin(1, { convoyId = 'c1' })               -- already member: idempotent success
+assert(#sent >= 1 and sent[1].event == 'ceCoopConvoyJob' and sent[1].data.ok == true)
+sent = {}
+rt:onConvoyJoin(99, { convoyId = 'c1' })              -- unknown session: silence
+assert(#sent == 0)
+sent = {}
+rt:onConvoyJoin(1, { convoyId = 'nope' })
+assert(#sent >= 1 and sent[1].event == 'ceCoopConvoyJob' and sent[1].data.ok == false and sent[1].data.err == 'gone')
+-- convoy update: no reply, broadcast; ending last member removes convoy and announces
+sent = {}; chats = {}
+rt:onConvoyUpdate(2, { convoyId = 'c1', status = 'delivered' })
+assert(#sent >= 1 and sent[1].event == 'ceCoopBoard' and #sent[1].data.convoys == 1)
+rt:onBoardClose(2, { boardId = '1', outcome = 'delivered' })   -- leader closes board offer -> convoy leader delivered
+sent = {}
+rt:onConvoyUpdate(1, { convoyId = 'c1', status = 'delivered' }) -- last member -> convoy removed
+local removed
+for _, m in ipairs(sent) do if m.event == 'ceCoopBoard' then removed = m.data end end
+assert(removed and #removed.convoys == 0 and #chats >= 1 and chats[#chats].text:find('Convoy ended', 1, true))
+-- disconnect marks member offline, reconnect restores joined, and reconnect persists
+sent = {}
+rt:onBoardPublish(2, { offers = { offer(2) } })
+rt:onBoardClaim(2, { boardId = '2' })
+local cid2; for _, m in ipairs(sent) do if m.event == 'ceCoopClaimResult' then cid2 = m.data.convoyId end end
+rt:onConvoyJoin(1, { convoyId = cid2 })
+rt:onDisconnect(1)
+local members
+for _, c in ipairs(rt.state.convoys) do if c.convoyId == cid2 then members = c.members end end
+assert(members[2].status == 'offline')
+sent = {}
+rt:onHello(1, { proto = 1, addon = '0.15.0-coop.1' })
+for _, c in ipairs(rt.state.convoys) do if c.convoyId == cid2 then members = c.members end end
+assert(members[2].status == 'joined')
+-- sweep announces ended convoys and persists; announce=false silences chat
+chats = {}
+now = 1000 + 7201
+rt:onSweep()
+assert(#rt.state.convoys == 0 and #chats == 1 and chats[1].text:find('Convoy ended', 1, true))
+local quiet = CE.newRuntime({ mp = mp, util = util, fs = memfs(), now = function() return 1000 end, statePath = 'q.json', log = function() end, config = { announce = false } })
+quiet:boot(); chats = {}
+quiet:onHello(1, { proto = 1, addon = '0.15.0-coop.1' }); quiet:onHello(2, { proto = 1, addon = '0.15.0-coop.1' })
+quiet:onBoardPublish(2, { offers = { offer(1) } }); quiet:onBoardClaim(2, { boardId = '1' })
+assert(#chats == 0)
+-- install registers the two new events and globals exist
+assert(type(CE_onConvoyJoin) == 'function' and type(CE_onConvoyUpdate) == 'function')
+local registered = {}
+CE.install({ RegisterEvent = function(n) registered[#registered + 1] = n end, TriggerClientEvent = function() end }, util, { fs = memfs(), now = function() return 1 end, statePath = 'i.json', log = function() end })
+assert(table.concat(registered, ',') == 'ceCoopHello,ceCoopBoardPublish,ceCoopBoardClaim,ceCoopBoardClose,ceCoopConvoyJoin,ceCoopConvoyUpdate,onPlayerDisconnect,ceCoopSweep')
+print('coop-convoy task3 ok')

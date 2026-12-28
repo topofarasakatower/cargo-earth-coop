@@ -77,6 +77,19 @@ local parked = { lat = 50, lon = 14, x = 2, y = 0, z = 92.8, anchorLat = 50, anc
 assert(marker.heightGap(parked, stop) < -3.5, 'the ring stands 8 m above the car')
 assert(not marker.offLevel(parked, stop), 'with no other level at the car, it counts')
 surfaces = floor
+-- the ring's height measured tens of metres off (69.1 m at a street address, player report 2026-12-28): even with
+-- another surface hit near the bogus height, such a gap is a measuring error, not a bridge or an underpass
+marker.reset()
+surfaces = plain
+marker.draw(p, stop, 'delivery', true, 30, false, 0)
+surfaces = function(x, y)
+  if math.abs(x - 2) < 1 then return { ground(x, y) - 69.1, ground(x, y) } end
+  return { ground(x, y) }
+end
+local bogus = { lat = 50, lon = 14, x = 2, y = 0, z = ground(2, 0) - 69.1 + 0.8, anchorLat = 50, anchorLon = 14 }
+assert(marker.heightGap(bogus, stop) < -60, 'the ring stands about 69 m above the car')
+assert(not marker.offLevel(bogus, stop), 'an impossible ring height does not block the delivery')
+surfaces = floor
 marker.reset()
 marker.draw(p, stop, 'delivery', true, 30, false, 0)
 assert(marker.heightGap(p, { g = { 50, 14, x = 1, y = 1 } }) == nil, 'another stop has no height yet')

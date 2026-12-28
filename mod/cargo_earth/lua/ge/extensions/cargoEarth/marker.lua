@@ -402,6 +402,9 @@ end
 -- How far the car sits above (+) or below (-) the ground of the stop's ring, in metres, or nil while that ground
 -- is not known. The stop zone is a column only a few metres tall: a bridge above it or a road under it doesn't count.
 M.LEVEL_ABOVE, M.LEVEL_BELOW = 4.5, 3.5
+-- a gap larger than this is not a bridge or an underpass but the ring's height measured wrong (a 69 m gap at a
+-- street address, player report 2026-12-28): the car at the address counts like the Kerala forest case below
+M.LEVEL_MAX = 20
 function M.heightGap(p, stop)
   if not (p and p.x and p.y and p.z and stop) then return nil end
   for _, cache in ipairs({ pickup, delivery, depot }) do
@@ -442,7 +445,8 @@ end
 
 function M.offLevel(p, stop)
   local gap = M.heightGap(p, stop)
-  if gap == nil or (gap <= M.LEVEL_ABOVE and gap >= -M.LEVEL_BELOW) then return false end
+  if gap == nil or gap > M.LEVEL_MAX or gap < -M.LEVEL_MAX then return false end
+  if gap <= M.LEVEL_ABOVE and gap >= -M.LEVEL_BELOW then return false end
   return otherLevelAt(p, p.z - gap)
 end
 

@@ -39,7 +39,9 @@ Build output (under `dist/`, git-ignored):
   Resources/Server/CargoEarthCoop/main.lua       BeamMP plugin (single file)
   Resources/Server/CargoEarthCoop/data/.keep     state directory marker
   Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip
-  README.md                                      this file
+  README.md                                      project overview (root README.md)
+  TECHNICAL.md                                   this technical reference
+  INSTALIAVIMAS-LT.md                            Lithuanian install instructions
   ACCEPTANCE.md                                  two-client acceptance checklist
   UPDATES.md                                     how to publish a release and run the host auto-updater
   host-updater.py + host-updater.example.json    host auto-updater (Python 3.9+, stdlib)

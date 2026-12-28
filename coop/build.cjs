@@ -135,7 +135,8 @@ function buildBundle(root, outDir) {
     path.join(dir, 'Resources', 'Server', 'CargoEarthCoop', 'main.lua'))
   const clientZip = path.join(dir, 'Resources', 'Client', 'cargo_earth_coop_' + version + '.zip')
   buildClientZip(root, clientZip)
-  for (const [from, to] of [['coop/README.md', 'README.md'], ['coop/ACCEPTANCE.md', 'ACCEPTANCE.md'],
+  for (const [from, to] of [['README.md', 'README.md'], ['coop/README.md', 'TECHNICAL.md'],
+    ['coop/ACCEPTANCE.md', 'ACCEPTANCE.md'], ['coop/INSTALIAVIMAS-LT.md', 'INSTALIAVIMAS-LT.md'],
     ['coop/PROMPT-OPENCODE-LT.md', 'PROMPT-OPENCODE-LT.md'], ['coop/UPDATES.md', 'UPDATES.md'],
     ['coop/host-updater.py', 'host-updater.py'], ['coop/host-updater.example.json', 'host-updater.example.json'],
     ['LICENSE', 'LICENSE']]) {

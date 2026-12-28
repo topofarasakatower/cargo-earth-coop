@@ -385,4 +385,52 @@ do
   assert(alice.coop.phoneState().notice == nil)
 end
 
+-- 11. Taxi rides are solo (no convoy), tow jobs are convoyable
+do
+  freshWorld(); rt = newServer()
+  local alice = newClient(1, 'Alice', 'taxi'); local bob = newClient(2, 'Bob', 'taxi'); local cara = newClient(3, 'Cara', 'trucking')
+  worldUp({ alice, bob, cara })
+  local taxiJob = { id = 'taxi:address:1>sight:2', kind = 'taxi', cargo = 'passengers', cargoName = '2 passengers',
+    taxi = { people = 2, mode = 'rush', fare = { fare = 300 } }, pay = 335,
+    from = { id = 'address:1', n = 'Main St 1', g = { 50, 14 } }, to = { id = 'sight:2', n = 'Museum', g = { 50.05, 14.05 } }, km = 4, paymentId = 't1' }
+  local towJob = { id = 'tow:1', kind = 'tow', cargoName = 'Tow a broken-down car',
+    tow = { class = 'light', cars = { 'covet' }, wrecks = { 'front' } },
+    from = { id = 'tow:1', n = 'Roadside', g = { 50, 14 } }, to = { id = 'garage:1', n = 'Workshop', g = { 50.1, 14.1 } }, pay = 300, km = 12, paymentId = 'w1' }
+  -- A publishes a taxi ride from taxi mode
+  alice.enter(); alice.S.offers = { taxiJob }; alice.coop.publishOffers(); flush()
+  local o = assert(firstOpen(bob), 'no taxi offer on the board')
+  assert(o.kind == 'taxi' and o.convoyable == false)
+  local taxiBoardId = tostring(o.boardId)
+  -- B claims it: gets a coop copy, no convoy is created, C has no convoy to join
+  local convoysBefore = #rt.state.convoys
+  bob.enter(); assert(bob.coop.take(taxiBoardId) == true); flush()
+  assert(bob.S.job and bob.S.job.id == taxiJob.id .. ':coop:' .. taxiBoardId and bob.S.job.coop.boardId == taxiBoardId and bob.S.job.coop.convoyId == nil)
+  assert(#rt.state.convoys == convoysBefore, 'a taxi claim must not create a convoy')
+  assert(serverOffer(taxiBoardId).convoyId == nil, 'a taxi offer carries no convoy id')
+  cara.enter()
+  assert(#(cara.coop.phoneState().convoys or {}) == 0 and findConvoy(cara, taxiBoardId) == nil)
+  -- A switches to trucking and publishes a tow job; B claims it and gets a convoy as leader
+  alice.enter(); alice.S.job = nil; alice.S.orders = {}; alice.S.mode = 'trucking'; alice.S.offers = { towJob }; alice.coop.publishOffers(); flush()
+  local o2 = assert(firstOpen(bob), 'no tow offer on the board')
+  assert(o2.kind == 'tow' and o2.convoyable == true)
+  local towBoardId = tostring(o2.boardId)
+  bob.enter(); bob.S.job = nil; bob.S.orders = {}; assert(bob.coop.take(towBoardId) == true); flush()
+  assert(bob.S.job and bob.S.job.id == towJob.id .. ':coop:' .. towBoardId and bob.S.job.coop.boardId == towBoardId)
+  local cid = tostring(bob.S.job.coop.convoyId)
+  assert(cid ~= 'nil' and serverConvoy(cid) ~= nil, 'a tow claim opens a convoy')
+  assert(serverConvoy(cid).leaderJob.tow.class == 'light')
+  -- C joins the tow convoy: own copy, no board id, no payment id, no shared tables
+  cara.enter()
+  local cv = findConvoy(cara, cid)
+  assert(cv and cv.canJoin == true and cv.kind == 'tow')
+  assert(cara.coop.joinConvoy(cid) == true); flush()
+  local jobC = cara.S.job
+  assert(jobC and jobC.id == towJob.id .. ':convoy:' .. cid and jobC.coop.convoyId == cid and jobC.coop.boardId == nil and jobC.paymentId == nil)
+  local beforeT = serverConvoy(cid).leaderJob.tow.borrow
+  jobC.tow.borrow = true; jobC.pay = 1
+  assert(serverConvoy(cid).leaderJob.pay == 300 and serverConvoy(cid).leaderJob.tow.borrow == beforeT, 'joiner mutation must not reach the server convoy')
+  assert(alice.S.offers[1].pay == 300 and alice.S.offers[1].tow.borrow == nil, 'joiner mutation must not reach the publisher copy')
+  print('coop-loopback scenario11 ok')
+end
+
 print('coop-loopback ok')

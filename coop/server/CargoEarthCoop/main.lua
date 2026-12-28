@@ -144,23 +144,76 @@ function CE.convoyJoin(st, key, name, convoyId, now, cfg)
   return true, c.leaderJob
 end
 
+local function allDone(c)
+  for _, m in ipairs(c.members) do
+    if m.status ~= 'delivered' and m.status ~= 'canceled' then return false end
+  end
+  return true
+end
+
+-- Sets a member's status; a canceled leader closes the convoy to new joiners. Returns whether anything changed.
+local function setMember(c, key, status, now)
+  local _, m = memberOf(c, key)
+  if not m then return false end
+  local changed = false
+  if m.status ~= status then m.status, m.updatedAt = status, now; changed = true end
+  if c.leaderKey == key and status == 'canceled' and c.joinOpen then c.joinOpen = false; changed = true end
+  return changed
+end
+
 function CE.close(st, key, boardId, outcome, now, cfg)
   local i, o = findOffer(st, boardId)
   if not o then return true end
   if o.claimedBy ~= key then return nil, 'not_yours' end
+  local convoyId = o.convoyId
   if outcome == 'canceled' then
     o.state, o.claimedBy, o.claimedByName, o.claimedAt = 'open', nil, nil, nil
+    o.convoyId = nil
     o.expiresAt = now + cfg.offerTtlSeconds
     st.rev = st.rev + 1
-    return true
+  else
+    removeAt(st, i)
   end
-  removeAt(st, i)
+  if convoyId then
+    local ci, c = findConvoy(st, convoyId)
+    if c and c.leaderKey == key then
+      local changed = setMember(c, key, outcome == 'delivered' and 'delivered' or 'canceled', now)
+      if allDone(c) then removeConvoyAt(st, ci)
+      elseif changed then st.rev = st.rev + 1 end
+    end
+  end
   return true
 end
+
+function CE.convoyUpdate(st, key, convoyId, status, now, cfg)
+  if status ~= 'delivered' and status ~= 'canceled' then return nil, 'bad_status' end
+  local i, c = findConvoy(st, convoyId)
+  if not c then return true end
+  local _, m = memberOf(c, key)
+  if not m then return nil, 'not_yours' end
+  local changed = setMember(c, key, status, now)
+  if allDone(c) then removeConvoyAt(st, i)
+  elseif changed then st.rev = st.rev + 1 end
+  return true
+end
+
+local function convoySetStatus(st, key, now, from, to)
+  local changed = false
+  for _, c in ipairs(st.convoys or {}) do
+    local _, m = memberOf(c, key)
+    if m and m.status == from then m.status, m.updatedAt = to, now; changed = true end
+  end
+  if changed then st.rev = st.rev + 1 end
+  return changed
+end
+
+function CE.convoyDisconnect(st, key, now) return convoySetStatus(st, key, now, 'joined', 'offline') end
+function CE.convoyReconnect(st, key, now) return convoySetStatus(st, key, now, 'offline', 'joined') end
 
 function CE.sweep(st, now, cfg, offlineSince)
   offlineSince = offlineSince or {}
   local changed = false
+  local offlineTtl = cfg.claimOfflineTtlSeconds or CE.config.claimOfflineTtlSeconds
   for i = #st.offers, 1, -1 do
     local o = st.offers[i]
     local drop = false
@@ -168,16 +221,39 @@ function CE.sweep(st, now, cfg, offlineSince)
       drop = now > o.expiresAt
     else
       local off = offlineSince[o.claimedBy]
-      drop = off ~= nil and (now - off) >= cfg.claimOfflineTtlSeconds
+      drop = off ~= nil and (now - off) >= offlineTtl
     end
     if drop then table.remove(st.offers, i); st.rev = st.rev + 1; changed = true end
+  end
+  st.convoys = st.convoys or {}
+  for i = #st.convoys, 1, -1 do
+    local c = st.convoys[i]
+    local drop = now > c.expiresAt
+    local convoyChanged = false
+    for _, m in ipairs(c.members) do
+      local off = offlineSince[m.key]
+      if m.status == 'offline' and off ~= nil and (now - off) >= offlineTtl then
+        m.status, m.updatedAt = 'canceled', now
+        if c.leaderKey == m.key then c.joinOpen = false end
+        convoyChanged = true
+      end
+    end
+    if allDone(c) then drop = true end
+    if drop then
+      table.remove(st.convoys, i); st.rev = st.rev + 1; changed = true
+    elseif convoyChanged then
+      st.rev = st.rev + 1; changed = true
+    end
   end
   return changed
 end
 
 function CE.validState(st)
-  return type(st) == 'table' and st.schema == 1 and type(st.serverId) == 'string'
-    and type(st.rev) == 'number' and type(st.seq) == 'number' and type(st.offers) == 'table'
+  if not (type(st) == 'table' and st.schema == 1 and type(st.serverId) == 'string'
+    and type(st.rev) == 'number' and type(st.seq) == 'number' and type(st.offers) == 'table') then return false end
+  if st.convoys ~= nil and type(st.convoys) ~= 'table' then return false end
+  if st.convoySeq ~= nil and type(st.convoySeq) ~= 'number' then return false end
+  return true
 end
 
 function CE.defaultFs()

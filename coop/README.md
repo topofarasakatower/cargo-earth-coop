@@ -1,4 +1,4 @@
-# Cargo Earth Co-op — Phases 1–3 (shared dispatch board, convoys, taxi and tow)
+# Cargo Earth Co-op — Phases 1–4 (shared dispatch board, convoys, taxi/tow, packaging)
 
 The co-op mod adds a **shared dispatch board** and **ETS2-style convoys** to Cargo Earth on a BeamMP + BeamNG.Earth server.
 
@@ -20,32 +20,49 @@ The co-op mod adds a **shared dispatch board** and **ETS2-style convoys** to Car
 - No shared money, shared garage or shared company entity; "working for the same firm" means using the same shared board and convoys.
 - **Bus, coach and company-shift** jobs stay personal and are not shared (see above). Taxi rides are shared but solo (not convoyable).
 - No Leave action for a convoy and no convoy card on the driving screen yet (optional later).
-- No automatic client mod packaging / server-side `Resources/Client` delivery yet (phase 4).
+- No server-side helper install and no automatic client-side activation: the host serves the patched client zip from `Resources/Client`, but each player still installs/accepts it and never keeps the original `cargo_earth` mod alongside it.
 - Single-player and servers without the plugin behave exactly like stock Cargo Earth: the co-op module is a no-op when BeamMP globals or the server plugin are absent.
 
-## Host setup (phase 1–3 testing)
+## Packaging (phase 4)
+
+```
+npm install
+npm run build          # node coop/build.cjs
+```
+
+Build output (under `dist/`, git-ignored):
+
+- `dist/cargo_earth_coop_0.15.0-coop.1.zip` — the patched client mod only (zip root = `mod/cargo_earth` contents: `lua/ge/extensions/cargoEarth/...`, `scripts/cargo_earth/modScript.lua`, UI app, assets). This is the file players install and the file to copy into the server's `Resources/Client/`.
+- `dist/cargo-earth-coop-0.15.0-coop.1/` and `.zip` — the host bundle:
+
+  ```
+  Resources/Server/CargoEarthCoop/main.lua       BeamMP plugin (single file)
+  Resources/Server/CargoEarthCoop/data/.keep     state directory marker
+  Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip
+  README.md                                      this file
+  ACCEPTANCE.md                                  two-client acceptance checklist
+  LICENSE                                        MIT (modified Cargo Earth, original copyright preserved)
+  ```
+
+The build refuses to run if `package.json`, `core.lua` (`M.VERSION`), `coop.lua` (`coop.VERSION`) and the server `addon` version disagree. The zip writer is dependency-free (Node built-ins) and deterministic. `node coop/build.cjs --out <dir>` builds a bundle into another directory. See `coop/ACCEPTANCE.md` for the host + two-client manual checklist.
+
+## Host setup
 
 1. Run a BeamMP server alongside the BeamNG.Earth server package, with **BeamNG.Earth** playing on the same server.
-2. Copy the single plugin file into the server resources:
-
-   ```
-   coop/server/CargoEarthCoop/main.lua  →  <BeamMP server>/Resources/Server/CargoEarthCoop/main.lua
-   ```
-
-3. Create the data directory: `<BeamMP server>/Resources/Server/CargoEarthCoop/data/`.
-4. Start (or restart) the BeamMP server. The plugin registers its events and a sweep timer on load.
-5. State is persisted to `Resources/Server/CargoEarthCoop/data/state.json` (plus `state.bak` as fallback and `state.tmp` during atomic writes). The path is **relative to the server working directory** — if your server is started from another directory, either start it from the server root or edit `CE.config.stateFile` at the top of `main.lua`.
-6. **Reset the board:** stop the server and delete `state.json`, `state.bak` and `state.tmp` (or only `state.json`; the plugin will also recover from `.bak` if the main file is corrupt/missing).
+2. Build (`npm run build`) and extract `dist/cargo-earth-coop-0.15.0-coop.1.zip` into the BeamMP server directory. That places the plugin at `<BeamMP server>/Resources/Server/CargoEarthCoop/main.lua`, the patched client zip at `<BeamMP server>/Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip`, and keeps the `data/` directory present.
+3. Start (or restart) the BeamMP server. The plugin registers its events and a sweep timer on load. Players that connect receive the client zip from `Resources/Client` (BeamMP's standard client-mod delivery); if that does not happen on your server, use the manual player install below.
+4. State is persisted to `Resources/Server/CargoEarthCoop/data/state.json` (plus `.bak` as fallback and `.tmp` during atomic writes). The path is **relative to the server working directory** — if your server is started from another directory, either start it from the server root or edit `CE.config.stateFile` at the top of `main.lua`.
+5. **Reset the board:** stop the server and delete `state.json`, `.bak` and `.tmp` (or only `state.json`; the plugin will also recover from `.bak` if the main file is corrupt/missing).
 
 Server Lua compatibility: the plugin uses only BeamMP `MP`/`Util` and standard Lua `io`/`os`; it does not require any extra BeamMP plugins.
 
-## Player setup (phase 1–3 testing)
+## Player setup
 
 Each player needs:
 
 1. **BeamNG.drive** + **BeamMP** + **BeamNG.Earth** installed and working.
-2. The stock Cargo Earth helper installed by **CargoEarthSetup**.
-3. The **patched Cargo Earth client mod** (`0.15.0-coop.1`) in BeamNG's `mods` folder. For phase 1 this is a manual file replacement: build/zip the `mod/cargo_earth` folder with the patched `lua/ge/extensions/cargoEarth/{core,coop,coop_protocol}.lua` and `ui/modules/apps/CargoEarthPhone/app.js` (and the rest of the mod as stock), replacing the original mod ZIP.
+2. The stock Cargo Earth helper installed by **CargoEarthSetup** (or the helper bundled with the mod).
+3. The **patched Cargo Earth client mod** (`0.15.0-coop.1`) in BeamNG's `mods` folder. Normally the BeamMP server delivers `cargo_earth_coop_0.15.0-coop.1.zip` from `Resources/Client`; the manual fallback is to install that zip from the bundle/`dist`.
 4. **Never keep both the original `cargo_earth` mod and the patched mod enabled at the same time** — remove or move the original ZIP out of `mods`.
 
 In-game: connect to the BeamMP server, choose a career, be in your own vehicle with no active job for a few seconds. The Work tab shows the **Co-op shared board** card: `Online` (with player names), `Open` offers with **Take**, **Refresh offers**, claimed/expired states, and notices (e.g. "Job was already taken", "Co-op server unavailable"). Below the offers, the **Convoys** list shows active convoys with their members' statuses and a **Join** button (enabled when you have no active job, the convoy is open and not full). Taking a convoyable offer yourself creates a convoy; you are its leader. If the server does not run the plugin or the mod version is not accepted, the card reports `unavailable` / `outdated` and stock single-player behaviour continues normally.
@@ -117,10 +134,12 @@ The suite runs in Node with fengari (Lua 5.3 in JS) plus Node-side checks. Co-op
 - `tests/coop-convoy.lua` — phase 2: server pure and runtime convoy ops (convoy creation on claim, `convoyView`, join/idempotency/full/closed/gone/expired, leader close sync, `convoyUpdate`, disconnect/reconnect, sweep, phase-1 state compatibility, announcements, install wiring); protocol (`claimJob` with `convoyId`, `joinJob`); client session (welcome/board convoy projection, `joinConvoy`, convoy job injection and failure report, job-end updates with `'b:'`/`'v:'` dedupe, pending timeouts, busy notice, flags).
 - `tests/coop-adapters.lua` - phase 3: taxi and tow descriptors (requirement labels, `convoyable` flags, claims/join copies), client publish in taxi/trucking/bus modes, taxi claim injection via the claim-result path, and tow borrow normalisation (published tow jobs carry no borrowed-trailer legs; each claimer's copy gets them from its own position without touching the board copy or the publisher's offer; legacy payloads fall back to the pure tow rules). `tests/career.lua` adds a behavioural test that `M.takeJob` switches to Taxi only for an acceptable ride and leaves mode and offers untouched otherwise.
 - `tests/coop-loopback.lua` — two/three fake clients through the real server runtime with an in-memory transport and token JSON: claim race (one winner), convoy join with equivalent jobs on both clients, both deliver, one cancels and a third joins, leader cancels/join closes/remaining member finishes, disconnect → offline → reconnect → offline TTL cancel, convoy TTL expiry, server restart persistence and re-hello, join of a missing convoy, equipment mismatch reporting `canceled`, job finished while away (rejoin reconciliation), and scenario 11: solo taxi claim creates no convoy while a tow claim opens a convoy a third client can join with an isolated copy.
-- `tests/run.cjs` - source-hook assertions that `core.lua` wires co-op lifecycle, job-end hooks (deliver/cancel/fail), phone state/actions (`coopTake`, `coopJoinConvoy`, `coopRefresh` regenerating offers and allowing taxi mode) and that `M.takeJob` checks the taxi ride can be accepted before switching to taxi mode.
-- `tests/phone.cjs` — phone template/action assertions for the co-op card (`s.coop`, **Take**, **Refresh offers**, **Convoys**, **Join**, status messages).
+- `tests/run.cjs` - source-hook assertions that `core.lua` wires co-op lifecycle, job-end hooks (deliver/cancel/fail), phone state/actions (`coopTake`, `coopJoinConvoy`, `coopRefresh` regenerating offers and allowing taxi mode) and that `M.takeJob` checks the taxi ride can be accepted before switching to taxi mode; it also runs `tests/coop-build.cjs`.
+- `tests/coop-build.cjs` - phase 4 build tests: version agreement and loud `VERSION_ERROR` on drift, zip round-trip/binary/path-safety/backslash normalisation, client zip contents and absence of any original/stock cargo_earth zip, bundle folder and bundle zip layout, deterministic rebuild.
+- `tests/phone.cjs` – phone template/action assertions for the co-op card (`s.coop`, **Take**, **Refresh offers**, **Convoys**, **Join**, status messages).
+- `coop/ACCEPTANCE.md` – the host + two-client manual acceptance checklist.
 
-## Known phase-1–3 limitations and open in-game items
+## Known limitations and open in-game items
 
 - **Not yet tested live** against a real BeamMP server, real BeamNG.Earth `mpsession`, and two game clients. The following need in-game validation by the host:
   - The actual BeamMP server working directory, and therefore whether the default relative `stateFile` lands inside `Resources/Server/CargoEarthCoop/data/`.
@@ -139,6 +158,6 @@ The suite runs in Node with fengari (Lua 5.3 in JS) plus Node-side checks. Co-op
 - Taxi and tow are covered by automated tests only; the in-game behaviour still needs manual validation: claiming a taxi ride should switch the work mode to Taxi (mode UI, taxi eligibility hint, passengers boarding), and a tow claim without a trailer should add the borrowed-trailer legs (workshop start, pay, minutes) to the claimer only, while a claimer with their own trailer should get the plain roadside pickup.
 - Bus, coach and company-shift jobs are personal and never appear on the shared board; taxi offers are shared but cannot be joined as a convoy.
 - The taxi mode switch on claim only happens when the stock take path will accept the ride (no active job, not employed, no pending career/parts, not a loaner, eligible vehicle and enough seats); otherwise the claim is refused without changing mode or offers, and the board entry is closed as `failed`.
-- Automatic packaging/install and a two-client acceptance run are planned for phase 4.
+- Packaging is done (`npm run build`, bundle layout above); the two-client acceptance run on the real server is still to be done by the host using `coop/ACCEPTANCE.md` (server-side `Resources/Client` delivery is BeamMP's standard mechanism and has not been verified live).
 - Personal-to-personal used-car selling to another player is not part of v1; the stock buy-damaged → repair → resell loop in the personal career is unchanged and works in co-op.
 - Compatibility: tested in Node/fengari; Lua bitwise ops were avoided on the client path for fengari 0.1.5.

@@ -88,6 +88,7 @@ run(`CARGO_EARTH_ROOT = ${JSON.stringify(base)}`, 'test-root')
 run(fs.readFileSync('tests/coop-loopback.lua', 'utf8'), 'tests/coop-loopback.lua')
 run(`CARGO_EARTH_ROOT = ${JSON.stringify(base)}`, 'test-root')
 run(fs.readFileSync('tests/coop-adapters.lua', 'utf8'), 'tests/coop-adapters.lua')
+require('./coop-build.cjs')
 {
   // The dash phone screen must be lit like the game's own screens: the page only as the emissive map (as base colour
   // too, the cabin light shaded it grey and washed out) at a fixed brightness in nits.

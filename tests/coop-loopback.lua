@@ -357,4 +357,32 @@ do
   bob.takeOk = true
 end
 
+-- 10. Job finished while away: rejoin reconciles the convoy membership
+do
+  freshWorld(); rt = newServer()
+  local alice = newClient(1, 'Alice'); local bob = newClient(2, 'Bob')
+  worldUp({ alice, bob })
+  local id, cid = pairInConvoy({ alice, bob })
+  local bobKey, aliceKey = CE.playerKey('Bob', '10.0.0.2'), CE.playerKey('Alice', '10.0.0.1')
+  local jobA, jobB = alice.S.job, bob.S.job
+  disconnect(bob)
+  assert(memberStatus(cid, bobKey) == 'offline')
+  -- Bob finishes his copy in single-player while disconnected
+  bob.enter(); bob.coop.onJobEnded(jobB, 'delivered')
+  bob.S.job = nil; bob.S.orders = {}
+  flush()
+  assert(memberStatus(cid, bobKey) == 'offline')
+  rehello(bob); flush()
+  assert(memberStatus(cid, bobKey) == 'canceled', 'rejoin reports the offline job end')
+  assert(#rt.state.convoys == 1 and bob.S.job == nil)
+  -- leader side: Alice finishes offline; reconnect closes the stuck claimed offer and the convoy
+  disconnect(alice)
+  alice.enter(); alice.coop.onJobEnded(jobA, 'delivered'); alice.S.job = nil; alice.S.orders = {}
+  flush()
+  rehello(alice); flush()
+  assert(serverOffer(id) == nil, 'leader reconnect clears the stuck claimed offer')
+  assert(#rt.state.convoys == 0, 'convoy closes once the reconciled members are all done')
+  assert(alice.coop.phoneState().notice == nil)
+end
+
 print('coop-loopback ok')

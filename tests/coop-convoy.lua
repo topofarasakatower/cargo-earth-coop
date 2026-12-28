@@ -338,3 +338,53 @@ deliver('ceCoopWelcome', { proto = 1, serverId = 's', playerKey = 'kA', rev = 6,
 ps = coop.phoneState()
 assert(coop.active() == true and #ps.convoys == 0 and ps.pendingConvoy == false)
 print('coop-convoy task5b ok')
+
+-- review fixes: rejoin reconciliation, invalid payload, dedupe reset, pending guards
+sent2 = {}
+fakeS.job = nil; fakeS.orders = {}; takeOk = true
+assert(coop.joinConvoy('cBad') == true)
+deliver('ceCoopConvoyJob', { convoyId = 'cBad', ok = true, job = { from = {} } })
+assert(coop.phoneState().notice == 'Invalid convoy job from server.')
+assert(countSent('ceCoopConvoyUpdate') == 1 and lastSent().data.convoyId == 'cBad' and lastSent().data.status == 'canceled')
+-- a successful join clears the v: dedupe, so an earlier end of the same convoy id does not mute the next one
+assert(coop.joinConvoy('c1') == true)
+deliver('ceCoopConvoyJob', { convoyId = 'c1', ok = true, job = leaderJob })
+taken = {}; fakeS.job = nil
+coop.onJobEnded({ coop = { convoyId = 'c1' } }, 'delivered')
+assert(countSent('ceCoopConvoyUpdate') == 2 and lastSent().data.status == 'delivered')
+assert(coop.joinConvoy('c1') == true)
+deliver('ceCoopConvoyJob', { convoyId = 'c1', ok = true, job = leaderJob })
+fakeS.job = nil
+sent2 = {}
+coop.onJobEnded({ coop = { convoyId = 'c1' } }, 'delivered')
+assert(countSent('ceCoopConvoyUpdate') == 1 and lastSent().data.status == 'delivered')
+-- take and join refuse each other while the other request is pending
+sent2 = {}
+assert(coop.joinConvoy('c9') == true)
+assert(coop.take('5') == false and #sent2 == 1)
+deliver('ceCoopConvoyJob', { convoyId = 'c9', ok = false, err = 'gone' })
+assert(coop.take('5') == true)
+sent2 = {}
+assert(coop.joinConvoy('c9') == false and #sent2 == 0)
+deliver('ceCoopClaimResult', { boardId = '5', ok = false, err = 'gone' })
+-- welcome reconciles convoy memberships whose local job ended while away
+coop.reset(); sent2 = {}
+fakeS.orders = { { job = { coop = { convoyId = 'cKeep' } } } }; fakeS.job = fakeS.orders[1].job
+local welcomeConvoys = {
+  { convoyId = 'cLead', boardId = '7', kind = 'trucking', summary = bigSummary, leaderKey = 'kA', leaderName = 'Alice', joinOpen = true,
+    members = { { key = 'kA', name = 'Alice', status = 'joined' } } },
+  { convoyId = 'cGone', boardId = '8', kind = 'trucking', summary = bigSummary, leaderKey = 'kB', leaderName = 'Bob', joinOpen = true,
+    members = { { key = 'kB', name = 'Bob', status = 'joined' }, { key = 'kA', name = 'Alice', status = 'offline' } } },
+  { convoyId = 'cKeep', boardId = '9', kind = 'trucking', summary = bigSummary, leaderKey = 'kB', leaderName = 'Bob', joinOpen = true,
+    members = { { key = 'kB', name = 'Bob', status = 'joined' }, { key = 'kA', name = 'Alice', status = 'joined' } } } }
+local function welcomeMsg(id, convoysList) return { proto = 1, serverId = id, playerKey = 'kA', rev = 3, board = {},
+  convoys = convoysList, config = { maxConvoySize = 4 } } end
+deliver('ceCoopWelcome', welcomeMsg('s', welcomeConvoys))
+assert(countSent('ceCoopBoardClose') == 1 and countSent('ceCoopConvoyUpdate') == 1)
+assert(sent2[1].name == 'ceCoopBoardClose' and sent2[1].data.boardId == '7' and sent2[1].data.outcome == 'failed')
+assert(sent2[2].name == 'ceCoopConvoyUpdate' and sent2[2].data.convoyId == 'cGone' and sent2[2].data.status == 'canceled')
+deliver('ceCoopWelcome', welcomeMsg('s', welcomeConvoys))
+assert(countSent('ceCoopBoardClose') == 1 and countSent('ceCoopConvoyUpdate') == 1, 'same server: no duplicate reports')
+deliver('ceCoopWelcome', welcomeMsg('s2', welcomeConvoys))
+assert(countSent('ceCoopBoardClose') == 2 and countSent('ceCoopConvoyUpdate') == 2, 'new server id clears dedupe memory')
+print('coop-convoy task5c ok')

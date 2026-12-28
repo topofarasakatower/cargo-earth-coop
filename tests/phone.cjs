@@ -926,6 +926,7 @@ for (const text of [
   "act('coopTake', o.boardId)",
   "s.coop.status === 'unavailable'",
   "s.coop.status === 'outdated'",
+  '!s.coop.pending && !s.coop.pendingConvoy',
 ]) assert(directive.template.includes(text), 'Template is missing co-op piece: ' + text)
 {
   hold = true

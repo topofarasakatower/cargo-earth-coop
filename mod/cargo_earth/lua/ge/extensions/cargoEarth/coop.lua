@@ -62,6 +62,16 @@ local function reconcile()
   end
 end
 
+local function hasLocalConvoy(cid)
+  if not S or type(S.orders) ~= 'table' then return false end
+  for _, order in ipairs(S.orders) do
+    local job = type(order) == 'table' and order.job
+    local c = type(job) == 'table' and job.coop
+    if type(c) == 'table' and c.convoyId ~= nil and tostring(c.convoyId) == cid then return true end
+  end
+  return false
+end
+
 local function onWelcome(m)
   if m.proto ~= coop.PROTO then
     refused, welcomed, refusedReason = true, false, 'version'
@@ -69,6 +79,7 @@ local function onWelcome(m)
   end
   welcomed, refused, refusedReason = true, false, nil
   available = true
+  if serverId ~= nil and m.serverId ~= serverId then closed = {} end
   serverId = m.serverId
   playerKey = m.playerKey
   if type(m.rev) == 'number' then rev = m.rev end
@@ -78,6 +89,28 @@ local function onWelcome(m)
   cfg = type(m.config) == 'table' and m.config or {}
   notice, noticeAt = nil, nil
   reconcile()
+  -- a convoy job that ended while away from the server is reported on rejoin
+  for _, cv in ipairs(convoys) do
+    if type(cv) == 'table' and cv.convoyId ~= nil then
+      local cid = tostring(cv.convoyId)
+      local mine
+      for _, mm in ipairs(type(cv.members) == 'table' and cv.members or {}) do
+        if type(mm) == 'table' and mm.key == playerKey then mine = mm.status end
+      end
+      if (mine == 'joined' or mine == 'offline') and not hasLocalConvoy(cid) then
+        if cv.leaderKey == playerKey and cv.boardId ~= nil then
+          local bid = tostring(cv.boardId)
+          if not closed['b:' .. bid] then
+            closed['b:' .. bid] = true
+            send('ceCoopBoardClose', { boardId = bid, outcome = 'failed' })
+          end
+        elseif not closed['v:' .. cid] then
+          closed['v:' .. cid] = true
+          send('ceCoopConvoyUpdate', { convoyId = cid, status = 'canceled' })
+        end
+      end
+    end
+  end
 end
 
 local function onRefused(m)
@@ -136,6 +169,8 @@ local function onConvoyJob(m)
   if m.ok ~= false and type(m.job) == 'table' then
     local job = P.joinJob(id, m.job)
     if not job then
+      closed['v:' .. id] = true
+      send('ceCoopConvoyUpdate', { convoyId = id, status = 'canceled' })
       notice, noticeAt = 'Invalid convoy job from server.', clock
       return
     end
@@ -145,6 +180,7 @@ local function onConvoyJob(m)
       okTake = ok and res == true
     end
     if okTake then
+      closed['v:' .. id] = nil
       notice, noticeAt = nil, nil
     else
       send('ceCoopConvoyUpdate', { convoyId = id, status = 'canceled' })
@@ -273,7 +309,7 @@ function coop.phoneTick()
 end
 
 function coop.take(boardId)
-  if not welcomed or pendingBoardId ~= nil then return false end
+  if not welcomed or pendingBoardId ~= nil or pendingConvoyId ~= nil then return false end
   local id = tostring(boardId or '')
   if id == '' then return false end
   pendingBoardId, pendingAt = id, clock

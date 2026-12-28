@@ -2617,7 +2617,7 @@ angular.module('beamng.apps')
         '<div class="cep-card" ng-repeat="o in s.coop.offers track by o.boardId">' +
           '<div><b>{{ o.summary.title }}</b> <small>by {{ o.publisher }}</small></div>' +
           '<div class="cep-sub">{{ o.summary.from.name }} -> {{ o.summary.to.name }} - {{ fmt.money(o.summary.pay) }} - {{ fmt.km(o.summary.distanceKm) }} - {{ o.summary.requirements }}</div>' +
-          '<button class="cep-sm go" ng-if="o.state === \'open\' && !o.pending && !s.coop.pending" ng-click="act(\'coopTake\', o.boardId)">Take</button>' +
+          '<button class="cep-sm go" ng-if="o.state === \'open\' && !o.pending && !s.coop.pending && !s.coop.pendingConvoy" ng-click="act(\'coopTake\', o.boardId)">Take</button>' +
           '<div class="cep-sub" ng-if="o.pending">Taking...</div>' +
           '<div class="cep-sub" ng-if="o.state === \'claimed\'">{{ o.takenByMe ? "Taken by you" : ("Taken by " + o.takenByName) }}</div>' +
         '</div>' +

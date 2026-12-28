@@ -216,3 +216,125 @@ assert(P.joinJob(12, { from = { n = 'A', g = { 1, 2 } }, to = { n = 'B', g = { 3
 -- joinJob accepts numeric convoyId and always produces a string coop id
 assert(P.joinJob(12, { from = { n = 'A', g = { 1, 2 } }, to = { n = 'B', g = { 3, 4 } } }).coop.convoyId == '12')
 print('coop-convoy task4 ok')
+
+-- task 5: client session convoys
+local sent2, handlers2 = {}, {}
+local tokenMsg, tokenN = {}, 0        -- one token map for both directions
+local function token(t) tokenN = tokenN + 1; local k = 'tk' .. tokenN; tokenMsg[k] = t; return k end
+_G.jsonEncode = function(t) return token(t) end
+_G.jsonDecode = function(s) if type(s) == 'string' and tokenMsg[s] then return tokenMsg[s] end return s end
+_G.TriggerServerEvent = function(name, data) sent2[#sent2 + 1] = { name = name, data = jsonDecode(data) } end
+_G.AddEventHandler = function(name, fn) handlers2[name] = fn end
+local function deliver(name, msg) local h = assert(handlers2[name], 'no handler ' .. name); h(token(msg)) end
+package.loaded['cargoEarth/coop'] = nil
+local coop = require('cargoEarth/coop')
+local taken, takeOk = {}, true
+local fakeS = { mode = 'trucking', job = nil, orders = {}, offers = {} }
+local fakeCore = { takeJob = function(j) if not takeOk then return false end; taken[#taken + 1] = j; fakeS.job = j; return true end,
+  generate = function() end }
+coop.setup(fakeCore, fakeS, { inOwnCar = function() return true end })
+coop.onWorldReady(); coop.tick(1)
+assert(#sent2 == 1 and sent2[1].name == 'ceCoopHello' and sent2[1].data.proto == 1)
+sent2 = {}
+local bigSummary = { title = 'Gravel', from = { name = 'Quarry' }, to = { name = 'Site' }, pay = 4200 }
+local leaderJob = { id = 'j1', kind = 'cargo', from = { n = 'Quarry', g = { 50.1, 14.1 } }, to = { n = 'Site', g = { 50.2, 14.2 } },
+  cargoName = 'Gravel', pay = 4200, haul = { tier = 'semi', kind = 'dryBulk' } }
+local function lastSent() return sent2[#sent2] end
+local function countSent(name) local n = 0; for _, s in ipairs(sent2) do if s.name == name then n = n + 1 end end; return n end
+
+-- 1. welcome projection
+deliver('ceCoopWelcome', { proto = 1, serverId = 's', playerKey = 'kA', rev = 3, board = {}, config = { maxConvoySize = 4 },
+  convoys = { { convoyId = 'c1', kind = 'trucking', summary = bigSummary, leaderKey = 'kB', leaderName = 'Bob', joinOpen = true,
+    members = { { key = 'kB', name = 'Bob', status = 'joined' } } } } })
+assert(coop.active())
+local ps = coop.phoneState()
+assert(#ps.convoys == 1 and ps.pendingConvoy == false)
+local c = ps.convoys[1]
+assert(c.leader == 'Bob' and c.isLeader == false and c.joinOpen == true and c.full == false and c.mine == nil)
+assert(c.members[1].status == 'joined' and c.canJoin == true and c.pending == false)
+-- 2. join sends claim
+assert(coop.joinConvoy('c1') == true)
+assert(lastSent().name == 'ceCoopConvoyJoin' and lastSent().data.convoyId == 'c1')
+assert(coop.phoneState().pendingConvoy == true and coop.phoneState().convoys[1].canJoin == false)
+local nBefore = #sent2
+assert(coop.joinConvoy('c2') == false and #sent2 == nBefore)
+-- 3. full error and busy player
+deliver('ceCoopConvoyJob', { convoyId = 'c1', ok = false, err = 'full' })
+assert(coop.phoneState().pendingConvoy == false and coop.phoneState().notice == 'Convoy is full.')
+nBefore = #sent2
+fakeS.job = {}
+assert(coop.joinConvoy('c1') == false and #sent2 == nBefore)
+assert(coop.phoneState().notice == 'Finish your active job first.')
+fakeS.job = nil
+-- 4. successful join injects a fresh job
+assert(coop.joinConvoy('c1') == true)
+deliver('ceCoopConvoyJob', { convoyId = 'c1', ok = true, job = leaderJob })
+assert(#taken == 1)
+assert(taken[1].id == 'j1:convoy:c1' and taken[1].coop.convoyId == 'c1' and taken[1].coop.boardId == nil)
+assert(taken[1].paymentId == nil and taken[1].haul ~= leaderJob.haul)
+assert(coop.phoneState().pendingConvoy == false)
+fakeS.job = nil; taken = {}
+print('coop-convoy task5a ok')
+
+-- 5. failure errors map to notices
+for _, case in ipairs({ { err = 'gone', text = 'Convoy has ended.' }, { err = 'closed', text = 'Convoy is no longer open.' }, { err = 'expired', text = 'Convoy expired.' } }) do
+  assert(coop.joinConvoy('c1') == true)
+  deliver('ceCoopConvoyJob', { convoyId = 'c1', ok = false, err = case.err })
+  assert(coop.phoneState().notice == case.text and coop.phoneState().pendingConvoy == false)
+end
+-- 6. injection failure sends canceled update
+takeOk = false
+assert(coop.joinConvoy('c1') == true)
+deliver('ceCoopConvoyJob', { convoyId = 'c1', ok = true, job = leaderJob })
+assert(lastSent().name == 'ceCoopConvoyUpdate' and lastSent().data.convoyId == 'c1' and lastSent().data.status == 'canceled')
+assert(coop.phoneState().notice == 'Cannot take this convoy job here (check your vehicle).')
+takeOk = true; fakeS.job = nil
+-- 7. job end for joiner sends only convoy update
+sent2 = {}
+coop.onJobEnded({ coop = { convoyId = 'c1' } }, 'delivered')
+coop.onJobEnded({ coop = { convoyId = 'c1' } }, 'delivered')
+assert(countSent('ceCoopConvoyUpdate') == 1 and countSent('ceCoopBoardClose') == 0)
+assert(lastSent().data.convoyId == 'c1' and lastSent().data.status == 'delivered')
+for _, oc in ipairs({ 'canceled', 'failed' }) do
+  local job = { coop = { convoyId = 'c' .. oc } }
+  coop.onJobEnded(job, oc); coop.onJobEnded(job, oc)
+  assert(countSent('ceCoopConvoyUpdate') == (oc == 'failed' and 3 or 2) and lastSent().data.status == 'canceled')
+end
+nBefore = #sent2
+coop.onJobEnded({ coop = { boardId = '5', convoyId = 'c9' } }, 'delivered')
+assert(countSent('ceCoopBoardClose') == 1 and countSent('ceCoopConvoyUpdate') == 3 and #sent2 == nBefore + 1)
+assert(lastSent().name == 'ceCoopBoardClose' and lastSent().data.outcome == 'delivered')
+coop.onJobEnded({ coop = { boardId = '6', convoyId = 'c9' } }, 'delivered')
+assert(lastSent().name == 'ceCoopBoardClose' and lastSent().data.boardId == '6' and lastSent().data.outcome == 'delivered')
+-- 8. board update carries convoys
+deliver('ceCoopBoard', { rev = 4, board = {}, online = { { key = 'kA', name = 'Alice' } }, convoys = {
+  { convoyId = 'c2', kind = 'courier', summary = bigSummary, leaderKey = 'kA', leaderName = 'Alice', joinOpen = true,
+    members = { { key = 'kA', name = 'Alice', status = 'joined' }, { key = 'kZ', name = 'Zed', status = 'delivered' } } } } })
+ps = coop.phoneState()
+local c2
+for _, x in ipairs(ps.convoys) do if x.convoyId == 'c2' then c2 = x end end
+assert(c2 and c2.isLeader == true and c2.mine == 'joined' and c2.members[2].name == 'Zed' and c2.members[2].status == 'delivered')
+assert(c2.canJoin == false)
+deliver('ceCoopBoard', { rev = 2, board = {}, convoys = {} })
+assert(#coop.phoneState().convoys == 1)
+-- 9. phone projection flags
+local four = {}
+for i = 1, 4 do four[i] = { key = 'k' .. i, name = 'P' .. i, status = 'joined' } end
+deliver('ceCoopBoard', { rev = 5, board = {}, convoys = {
+  { convoyId = 'cFull', kind = 'trucking', summary = bigSummary, leaderKey = 'kB', leaderName = 'Bob', joinOpen = true, members = four },
+  { convoyId = 'cShut', kind = 'trucking', summary = bigSummary, leaderKey = 'kB', leaderName = 'Bob', joinOpen = false,
+    members = { { key = 'kB', name = 'Bob', status = 'joined' } } } } })
+ps = coop.phoneState()
+assert(#ps.convoys == 2)
+assert(ps.convoys[1].full == true and ps.convoys[1].canJoin == false)
+assert(ps.convoys[2].joinOpen == false and ps.convoys[2].canJoin == false)
+-- 10. pending timeout and reset
+assert(coop.joinConvoy('cShut') == true)
+coop.tick(11)
+assert(coop.phoneState().pendingConvoy == false and coop.phoneState().notice == 'No answer from server.')
+coop.reset()
+assert(coop.active() == false)
+deliver('ceCoopWelcome', { proto = 1, serverId = 's', playerKey = 'kA', rev = 6, board = {}, convoys = {}, config = { maxConvoySize = 4 } })
+ps = coop.phoneState()
+assert(coop.active() == true and #ps.convoys == 0 and ps.pendingConvoy == false)
+print('coop-convoy task5b ok')

@@ -20,6 +20,9 @@ local online = {}
 local cfg = {}
 local pendingBoardId = nil
 local pendingAt = nil
+local pendingConvoyId = nil
+local pendingConvoyAt = nil
+local convoys = {}
 local notice = nil
 local noticeAt = nil
 local nextPublishAt = 0
@@ -70,6 +73,7 @@ local function onWelcome(m)
   playerKey = m.playerKey
   if type(m.rev) == 'number' then rev = m.rev end
   board = type(m.board) == 'table' and m.board or {}
+  convoys = type(m.convoys) == 'table' and m.convoys or {}
   online = type(m.online) == 'table' and m.online or {}
   cfg = type(m.config) == 'table' and m.config or {}
   notice, noticeAt = nil, nil
@@ -86,6 +90,7 @@ local function onBoard(m)
   if type(m.rev) == 'number' and m.rev >= rev then
     rev = m.rev
     board = type(m.board) == 'table' and m.board or {}
+    convoys = type(m.convoys) == 'table' and m.convoys or {}
     online = type(m.online) == 'table' and m.online or {}
   end
 end
@@ -95,7 +100,7 @@ local function onClaimResult(m)
   if pendingBoardId == nil or id ~= tostring(pendingBoardId) then return end
   pendingBoardId, pendingAt = nil, nil
   if m.ok and type(m.job) == 'table' then
-    local job = P.claimJob(id, m.job)
+    local job = P.claimJob(id, m.job, m.convoyId)
     if not job then
       notice, noticeAt = 'Invalid job from server.', clock
       return
@@ -106,10 +111,10 @@ local function onClaimResult(m)
       okTake = ok and res == true
     end
     if okTake then
-      closed[id] = nil
+      closed['b:' .. id] = nil
       notice, noticeAt = nil, nil
     else
-      closed[id] = true
+      closed['b:' .. id] = true
       send('ceCoopBoardClose', { boardId = id, outcome = 'failed' })
       notice, noticeAt = 'Cannot take this job here (check your vehicle).', clock
     end
@@ -120,6 +125,39 @@ local function onClaimResult(m)
     elseif err == 'expired' then notice = 'Job expired.'
     elseif err == 'bad_request' then notice = 'Bad request.'
     else notice = 'Server refused the job.' end
+    noticeAt = clock
+  end
+end
+
+local function onConvoyJob(m)
+  local id = tostring(m.convoyId or '')
+  if pendingConvoyId == nil or id ~= tostring(pendingConvoyId) then return end
+  pendingConvoyId, pendingConvoyAt = nil, nil
+  if m.ok ~= false and type(m.job) == 'table' then
+    local job = P.joinJob(id, m.job)
+    if not job then
+      notice, noticeAt = 'Invalid convoy job from server.', clock
+      return
+    end
+    local okTake = false
+    if core and type(core.takeJob) == 'function' then
+      local ok, res = pcall(core.takeJob, job)
+      okTake = ok and res == true
+    end
+    if okTake then
+      notice, noticeAt = nil, nil
+    else
+      send('ceCoopConvoyUpdate', { convoyId = id, status = 'canceled' })
+      notice, noticeAt = 'Cannot take this convoy job here (check your vehicle).', clock
+    end
+  else
+    local err = m.err
+    if err == 'full' then notice = 'Convoy is full.'
+    elseif err == 'closed' then notice = 'Convoy is no longer open.'
+    elseif err == 'gone' then notice = 'Convoy has ended.'
+    elseif err == 'expired' then notice = 'Convoy expired.'
+    elseif err == 'bad_request' then notice = 'Bad request.'
+    else notice = 'Server refused the convoy job.' end
     noticeAt = clock
   end
 end
@@ -140,6 +178,7 @@ local function ensureHandlers()
     add('ceCoopBoard', function(data) local m = decode(data); if m then onBoard(m) end end, 'cargoEarthCoop')
     add('ceCoopClaimResult', function(data) local m = decode(data); if m then onClaimResult(m) end end, 'cargoEarthCoop')
     add('ceCoopBoardError', function(data) local m = decode(data); if m then onBoardError(m) end end, 'cargoEarthCoop')
+    add('ceCoopConvoyJob', function(data) local m = decode(data); if m then onConvoyJob(m) end end, 'cargoEarthCoop')
   end)
   if ok then handlersAdded = true end
 end
@@ -147,7 +186,8 @@ end
 local function dropSession()
   welcomed, refused = false, false
   pendingBoardId, pendingAt = nil, nil
-  board, online = {}, {}
+  pendingConvoyId, pendingConvoyAt = nil, nil
+  board, convoys, online = {}, {}, {}
   rev = -1
   nextHelloAt = 0
   helloSentAt = nil
@@ -171,9 +211,10 @@ end
 function coop.reset()
   welcomed, refused, refusedReason = false, false, nil
   wantHello = false
-  board, online, cfg = {}, {}, {}
+  board, convoys, online, cfg = {}, {}, {}, {}
   rev = -1
   pendingBoardId, pendingAt = nil, nil
+  pendingConvoyId, pendingConvoyAt = nil, nil
   notice, noticeAt = nil, nil
   nextHelloAt, helloSentAt = 0, nil
   nextPublishAt = 0
@@ -193,6 +234,10 @@ function coop.tick(dt)
   if welcomed or refused then
     if pendingBoardId ~= nil and (clock - (pendingAt or 0)) > 10 then
       pendingBoardId, pendingAt = nil, nil
+      notice, noticeAt = 'No answer from server.', clock
+    end
+    if pendingConvoyId ~= nil and (clock - (pendingConvoyAt or 0)) > 10 then
+      pendingConvoyId, pendingConvoyAt = nil, nil
       notice, noticeAt = 'No answer from server.', clock
     end
     return
@@ -240,16 +285,42 @@ function coop.take(boardId)
   return true
 end
 
+function coop.joinConvoy(convoyId)
+  if not welcomed or pendingBoardId ~= nil or pendingConvoyId ~= nil then return false end
+  if S and S.job then
+    notice, noticeAt = 'Finish your active job first.', clock
+    return false
+  end
+  local id = tostring(convoyId or '')
+  if id == '' then return false end
+  pendingConvoyId, pendingConvoyAt = id, clock
+  notice, noticeAt = nil, nil
+  if not send('ceCoopConvoyJoin', { convoyId = id }) then
+    pendingConvoyId, pendingConvoyAt = nil, nil
+    return false
+  end
+  return true
+end
+
 function coop.onJobEnded(job, outcome)
   if not welcomed or type(job) ~= 'table' then return end
   local c = job.coop
-  if type(c) ~= 'table' or c.boardId == nil then return end
-  local id = tostring(c.boardId)
-  if closed[id] then return end
-  closed[id] = true
-  local oc = outcome
-  if oc ~= 'delivered' and oc ~= 'canceled' and oc ~= 'failed' then oc = 'failed' end
-  send('ceCoopBoardClose', { boardId = id, outcome = oc })
+  if type(c) ~= 'table' then return end
+  if c.boardId ~= nil then
+    local id = tostring(c.boardId)
+    local key = 'b:' .. id
+    if closed[key] then return end
+    closed[key] = true
+    local oc = outcome
+    if oc ~= 'delivered' and oc ~= 'canceled' and oc ~= 'failed' then oc = 'failed' end
+    send('ceCoopBoardClose', { boardId = id, outcome = oc })
+  elseif c.convoyId ~= nil then
+    local id = tostring(c.convoyId)
+    local key = 'v:' .. id
+    if closed[key] then return end
+    closed[key] = true
+    send('ceCoopConvoyUpdate', { convoyId = id, status = outcome == 'delivered' and 'delivered' or 'canceled' })
+  end
 end
 
 function coop.phoneState()
@@ -271,11 +342,36 @@ function coop.phoneState()
   for _, p in ipairs(online) do
     if type(p) == 'table' then names[#names + 1] = { name = p.name, key = p.key } end
   end
+  local maxSize = tonumber(cfg.maxConvoySize) or 4
+  local outConvoys = {}
+  for _, cv in ipairs(convoys) do
+    if type(cv) == 'table' and cv.convoyId ~= nil then
+      local cid = tostring(cv.convoyId)
+      local list = type(cv.members) == 'table' and cv.members or {}
+      local members, mine = {}, nil
+      for _, mm in ipairs(list) do
+        if type(mm) == 'table' then
+          local isMine = (mm.key == playerKey)
+          if isMine then mine = mm.status end
+          members[#members + 1] = { name = mm.name, key = mm.key, status = mm.status, mine = isMine }
+        end
+      end
+      local full = #list >= maxSize
+      local pend = (pendingConvoyId ~= nil and tostring(pendingConvoyId) == cid)
+      outConvoys[#outConvoys + 1] = {
+        convoyId = cv.convoyId, kind = cv.kind, summary = cv.summary, leader = cv.leaderName, leaderKey = cv.leaderKey,
+        isLeader = (cv.leaderKey == playerKey), joinOpen = cv.joinOpen == true, full = full, members = members, mine = mine,
+        pending = pend,
+        canJoin = (mine == nil and cv.joinOpen == true and not full and not (S and S.job)
+          and pendingConvoyId == nil and pendingBoardId == nil),
+      }
+    end
+  end
   if notice ~= nil and noticeAt ~= nil and (clock - noticeAt) > 6 then
     notice, noticeAt = nil, nil
   end
-  return { status = status, notice = notice, online = names, offers = offers,
-    pending = pendingBoardId ~= nil, serverId = serverId }
+  return { status = status, notice = notice, online = names, offers = offers, convoys = outConvoys,
+    pending = pendingBoardId ~= nil, pendingConvoy = pendingConvoyId ~= nil, serverId = serverId }
 end
 
 return coop

@@ -59,12 +59,25 @@ function P.descriptor(mode, job)
 end
 
 -- Turns the job payload received from the board into a fresh local job for takeJob.
-function P.claimJob(boardId, job)
+function P.claimJob(boardId, job, convoyId)
   if type(job) ~= 'table' then return nil end
   local copy = P.sanitize(job)
   if not copy or not validPoint(copy.from) or not validPoint(copy.to) then return nil end
   copy.id = tostring(copy.id or 'coop') .. ':coop:' .. tostring(boardId)
   copy.coop = { boardId = tostring(boardId) }
+  if convoyId ~= nil then copy.coop.convoyId = tostring(convoyId) end
+  copy.paymentId = nil
+  copy.startedAt = nil
+  return copy
+end
+
+-- Turns the convoy leader's job payload into a fresh local job for a joining player.
+function P.joinJob(convoyId, job)
+  if type(job) ~= 'table' then return nil end
+  local copy = P.sanitize(job)
+  if not copy or not validPoint(copy.from) or not validPoint(copy.to) then return nil end
+  copy.id = tostring(copy.id or 'coop') .. ':convoy:' .. tostring(convoyId)
+  copy.coop = { convoyId = tostring(convoyId) }
   copy.paymentId = nil
   copy.startedAt = nil
   return copy

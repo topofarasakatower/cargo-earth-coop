@@ -196,3 +196,23 @@ local registered = {}
 CE.install({ RegisterEvent = function(n) registered[#registered + 1] = n end, TriggerClientEvent = function() end }, util, { fs = memfs(), now = function() return 1 end, statePath = 'i.json', log = function() end })
 assert(table.concat(registered, ',') == 'ceCoopHello,ceCoopBoardPublish,ceCoopBoardClaim,ceCoopBoardClose,ceCoopConvoyJoin,ceCoopConvoyUpdate,onPlayerDisconnect,ceCoopSweep')
 print('coop-convoy task3 ok')
+
+-- task 4: client protocol helpers for convoy jobs
+local P = require('cargoEarth/coop_protocol')
+local truck = { id = 'd1>d2:gravel:1', from = { n = 'Quarry', g = { 50.1, 14.1 } }, to = { n = 'Site', g = { 50.2, 14.2 } },
+  cargoName = 'Gravel', trailer = 'tipper', km = 40, pay = 4200, haul = { tier = 'semi', kind = 'dryBulk' }, paymentId = 'old', startedAt = 9,
+  coop = { boardId = 'stale', convoyId = 'stale' }, fn = function() end }
+local leader = P.claimJob('5', truck, 'c7')
+assert(leader.coop.boardId == '5' and leader.coop.convoyId == 'c7' and leader.id == 'd1>d2:gravel:1:coop:5')
+assert(leader.paymentId == nil and leader.startedAt == nil and leader.fn == nil)
+local noConvoy = P.claimJob('5', truck)
+assert(noConvoy.coop.boardId == '5' and noConvoy.coop.convoyId == nil)
+local joiner = P.joinJob('c7', truck)
+assert(joiner.id == 'd1>d2:gravel:1:convoy:c7' and joiner.coop.convoyId == 'c7' and joiner.coop.boardId == nil)
+assert(joiner.coop ~= truck.coop and joiner.haul ~= truck.haul and joiner.paymentId == nil and joiner.startedAt == nil)
+assert(joiner.fn == nil and joiner.pay == 4200 and joiner.haul.tier == 'semi')
+assert(P.joinJob('c7', { from = {} }) == nil and P.joinJob('c7', 'nope') == nil)
+assert(P.joinJob(12, { from = { n = 'A', g = { 1, 2 } }, to = { n = 'B', g = { 3, 4 } }, pay = 1 }).id == 'coop:convoy:12')
+-- joinJob accepts numeric convoyId and always produces a string coop id
+assert(P.joinJob(12, { from = { n = 'A', g = { 1, 2 } }, to = { n = 'B', g = { 3, 4 } } }).coop.convoyId == '12')
+print('coop-convoy task4 ok')

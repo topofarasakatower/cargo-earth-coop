@@ -3619,6 +3619,7 @@ end
 -- Buttons on the phone: resume, online, offline, accept, decline, gps, selectDelivery, cancel, dismiss.
 function M.phoneAction(a, orderId)
   if a == 'coopTake' then M.coop.take(tostring(orderId or '')) return M.phoneState() end
+  if a == 'coopJoinConvoy' then M.coop.joinConvoy(tostring(orderId or '')) return M.phoneState() end
   if a == 'coopRefresh' then
     local ok = M.coop.active() and not S.parts and not S.career.employment and not S.trailerOffersWait
       and (S.mode == 'courier' or S.mode == 'trucking') and (not S.job or (S.mode == 'courier' and #S.orders < maxOrders()))

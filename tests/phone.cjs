@@ -934,3 +934,19 @@ for (const text of [
   assert(commands[n].includes('pcall(cargoEarth_core.phoneAction, "coopTake", "9")'), 'co-op Take sends coopTake with the board id')
   hold = false
 }
+
+// Co-op convoys: active convoy list with Join inside the shared board card
+for (const text of [
+  'ng-repeat="c in s.coop.convoys track by c.convoyId"',
+  'ng-click="act(\'coopJoinConvoy\', c.convoyId)"',
+  'c.canJoin && !c.pending',
+  'No active convoys.',
+  'c.members track by m.key',
+]) assert(directive.template.includes(text), 'Template is missing co-op convoy piece: ' + text)
+{
+  hold = true
+  const n = commands.length
+  scope.act('coopJoinConvoy', 'c1')
+  assert(commands[n].includes('pcall(cargoEarth_core.phoneAction, "coopJoinConvoy", "c1")'), 'convoy Join sends coopJoinConvoy with the convoy id')
+  hold = false
+}

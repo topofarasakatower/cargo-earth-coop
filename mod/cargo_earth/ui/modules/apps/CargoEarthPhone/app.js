@@ -2623,6 +2623,16 @@ angular.module('beamng.apps')
         '</div>' +
         '<div class="cep-sub" ng-if="s.coop.status === \'active\' && (!s.coop.offers || !s.coop.offers.length)">No shared offers right now.</div>' +
         '<button class="cep-sm ghost" ng-if="s.coop.status === \'active\'" ng-click="act(\'coopRefresh\')">Refresh offers</button>' +
+      '<div class="cep-label">Convoys</div>' +
+      '<div class="cep-card" ng-repeat="c in s.coop.convoys track by c.convoyId">' +
+        '<div><b>{{ c.summary.title }}</b> <small>by {{ c.leader }}</small></div>' +
+        '<div class="cep-sub">{{ c.summary.from.name }} -> {{ c.summary.to.name }} - {{ fmt.money(c.summary.pay) }}</div>' +
+        '<div class="cep-sub"><span ng-repeat="m in c.members track by m.key">{{ m.name }} ({{ m.status }}){{ $last ? "" : ", " }}</span></div>' +
+        '<button class="cep-sm go" ng-if="c.canJoin && !c.pending" ng-click="act(\'coopJoinConvoy\', c.convoyId)">Join</button>' +
+        '<div class="cep-sub" ng-if="c.pending">Joining...</div>' +
+        '<div class="cep-sub" ng-if="c.mine">You are in this convoy ({{ c.mine }})</div>' +
+      '</div>' +
+      '<div class="cep-sub" ng-if="s.coop.status === \'active\' && (!s.coop.convoys || !s.coop.convoys.length)">No active convoys.</div>' +
       '</div>' +
       '<div class="cep-card cep-helperstart" ng-if="s.helperStart"><b>Helper not running</b>' +
         '<div class="cep-sub">{{ s.helperStart.installed ? "Start it in BeamNG.Earth. It will start with BeamNG.Earth from now on." : "BeamNG.Earth installs and starts the helper by " + s.helperStart.author + " beside the game. It finds places, addresses and radio near you, and starts with BeamNG.Earth from now on." }}</div>' +

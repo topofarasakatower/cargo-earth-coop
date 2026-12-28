@@ -31,6 +31,7 @@ jobs:
         run: |
           cd dist
           sha256sum cargo-earth-coop-*.zip > cargo-earth-coop.sha256
+          for f in cargo-earth-coop-*.zip; do sha256sum "$f" > "$f.sha256"; done
           cat cargo-earth-coop.sha256
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
@@ -39,3 +40,4 @@ jobs:
           files: |
             dist/cargo-earth-coop-*.zip
             dist/cargo-earth-coop.sha256
+            dist/cargo-earth-coop-*.zip.sha256

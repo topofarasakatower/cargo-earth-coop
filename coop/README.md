@@ -1,26 +1,29 @@
-# Cargo Earth Co-op — Phases 1–2 (shared dispatch board + convoys)
+# Cargo Earth Co-op — Phases 1–3 (shared dispatch board, convoys, taxi and tow)
 
 The co-op mod adds a **shared dispatch board** and **ETS2-style convoys** to Cargo Earth on a BeamMP + BeamNG.Earth server.
 
 ## What it does
 
 - Every player keeps their **own career, wallet, vehicles, garage, saves, taxes, licences and progress** — nothing about a personal career is stored on the server.
-- While a player is online, free (no active job), in one of their own cars, the mod publishes their current **courier and trucking offers** to the shared board (every ~20 s).
+- While a player is online, free (no active job), in one of their own cars, the mod publishes their current **courier, trucking/freight (including special and heavy hauls), tow and taxi offers** to the shared board (every ~20 s). Courier, trucking and tow offers are **convoyable**; taxi rides are not.
 - Any player on the server can open the phone → **Work** tab → **Co-op shared board** and press **Take** on an offer. The job is injected into the claimer's own career; they drive and deliver it in their own vehicle and are paid into their own wallet. The publisher keeps their own copy of the offer in their own career.
 - When the claimer delivers, cancels or fails the job, the board entry is closed (`delivered`/`failed` removes it; `canceled` puts it back with a fresh expiry).
 - The phone card also shows who is online on the co-op board.
 - **Convoys (phase 2):** claiming a convoyable offer also opens a convoy for it. Other players see it under **Convoys** in the shared board card and press **Join**; each member (up to `maxConvoySize`) hauls their *own copy* of the job to the same destination in their own vehicle and is paid into their own wallet. Member statuses (`joined`, `offline`, `delivered`, `canceled`) are shown on the phone; the server sends a chat notice when a convoy is started, joined or ended (`announce`, optional).
 - A convoy lives for `convoyTtlSeconds`; it disappears when every member has delivered or canceled. A joiner must have no active job (the stock one-active-job rule). If the leader cancels, joining closes but the convoy keeps tracking the remaining members until they finish or the TTL runs out. If a member finishes or cancels their copy while disconnected from the server, the membership is reported as `canceled` automatically on their next join (a leader who returns without the job also closes the stuck claimed board offer); an invalid job sent to a joiner is refused with a `canceled` update so the membership does not leak. **Take** and **Join** are disabled while the other request is still pending.
+- **Taxi (phase 3):** a taxi ride is published from the publisher's taxi offers with requirements `Taxi, 1 seat` / `Taxi, N seats`. Claiming it switches the claimer's work mode to **Taxi** first (when they are not already in a job or employed), then the stock take path checks taxi eligibility and seat count. Taxi offers are never convoyable: a claim creates no convoy and cannot be joined.
+- **Tow (phase 3):** trucking offers that are tow jobs publish with kind `tow` and convoyable `true`; requirement labels are `Tow hitch` (light), `Tow hitch, small car trailer` (small) and `Tractor, flatbed` (heavy). A claimer who does not own a tow trailer gets the borrowed-trailer legs added to their own job copy by the stock take path; the board's copy (used by later convoy joiners) is not changed.
+- **Personal only:** bus, coach and company-shift jobs are not published to the board. They depend on the helper's line/station data and on swapping to a depot loaner vehicle with parking, so they are not self-contained job payloads.
 
 ## What it is not (yet)
 
 - No shared money, shared garage or shared company entity; "working for the same firm" means using the same shared board and convoys.
-- Only **courier** and **trucking** jobs are shared (and convoyable). Taxi, bus, coach and tow convoy rules come in **phase 3**.
+- **Bus, coach and company-shift** jobs stay personal and are not shared (see above). Taxi rides are shared but solo (not convoyable).
 - No Leave action for a convoy and no convoy card on the driving screen yet (optional later).
 - No automatic client mod packaging / server-side `Resources/Client` delivery yet (phase 4).
 - Single-player and servers without the plugin behave exactly like stock Cargo Earth: the co-op module is a no-op when BeamMP globals or the server plugin are absent.
 
-## Host setup (phase 1–2 testing)
+## Host setup (phase 1–3 testing)
 
 1. Run a BeamMP server alongside the BeamNG.Earth server package, with **BeamNG.Earth** playing on the same server.
 2. Copy the single plugin file into the server resources:
@@ -36,7 +39,7 @@ The co-op mod adds a **shared dispatch board** and **ETS2-style convoys** to Car
 
 Server Lua compatibility: the plugin uses only BeamMP `MP`/`Util` and standard Lua `io`/`os`; it does not require any extra BeamMP plugins.
 
-## Player setup (phase 1–2 testing)
+## Player setup (phase 1–3 testing)
 
 Each player needs:
 
@@ -112,11 +115,12 @@ The suite runs in Node with fengari (Lua 5.3 in JS) plus Node-side checks. Co-op
 - `tests/coop-server.lua` — server pure ops (publish validation, claim races/idempotency, close/reopen/remove, expiry/offline sweep) and runtime/persistence (atomic save, `.bak` fallback, corrupt state handling, loopback wiring).
 - `tests/coop-client.lua` — client protocol helpers (`sanitize` drops functions/cycles/non-finite values, offer descriptor for courier/trucking, claimed-job copy) and session lifecycle (no-op without BeamMP, handshake and retry, refused/outdated status, board revision gating, publish cadence, claim injection via `core.takeJob`, claim failure closes the offer, single close per job, expired job reconciliation, phone state projection).
 - `tests/coop-convoy.lua` — phase 2: server pure and runtime convoy ops (convoy creation on claim, `convoyView`, join/idempotency/full/closed/gone/expired, leader close sync, `convoyUpdate`, disconnect/reconnect, sweep, phase-1 state compatibility, announcements, install wiring); protocol (`claimJob` with `convoyId`, `joinJob`); client session (welcome/board convoy projection, `joinConvoy`, convoy job injection and failure report, job-end updates with `'b:'`/`'v:'` dedupe, pending timeouts, busy notice, flags).
-- `tests/coop-loopback.lua` — two fake clients through the real server runtime with an in-memory transport and token JSON: claim race (one winner), convoy join with equivalent jobs on both clients, both deliver, one cancels and a third joins, leader cancels/join closes/remaining member finishes, disconnect → offline → reconnect → offline TTL cancel, convoy TTL expiry, server restart persistence and re-hello, join of a missing convoy, and equipment mismatch reporting `canceled`.
-- `tests/run.cjs` — source-hook assertions that `core.lua` wires co-op lifecycle, job-end hooks (deliver/cancel/fail) and phone state/actions (`coopTake`, `coopJoinConvoy`, `coopRefresh` regenerating offers).
+- `tests/coop-adapters.lua` — phase 3: taxi and tow descriptors (requirement labels, `convoyable` flags, claims/join copies), client publish in taxi/trucking/bus modes, and taxi claim injection via the claim-result path.
+- `tests/coop-loopback.lua` — two/three fake clients through the real server runtime with an in-memory transport and token JSON: claim race (one winner), convoy join with equivalent jobs on both clients, both deliver, one cancels and a third joins, leader cancels/join closes/remaining member finishes, disconnect → offline → reconnect → offline TTL cancel, convoy TTL expiry, server restart persistence and re-hello, join of a missing convoy, equipment mismatch reporting `canceled`, job finished while away (rejoin reconciliation), and scenario 11: solo taxi claim creates no convoy while a tow claim opens a convoy a third client can join with an isolated copy.
+- `tests/run.cjs` — source-hook assertions that `core.lua` wires co-op lifecycle, job-end hooks (deliver/cancel/fail), phone state/actions (`coopTake`, `coopJoinConvoy`, `coopRefresh` regenerating offers and allowing taxi mode) and that `M.takeJob` switches to taxi mode before injecting a claimed taxi ride.
 - `tests/phone.cjs` — phone template/action assertions for the co-op card (`s.coop`, **Take**, **Refresh offers**, **Convoys**, **Join**, status messages).
 
-## Known phase-1–2 limitations and open in-game items
+## Known phase-1–3 limitations and open in-game items
 
 - **Not yet tested live** against a real BeamMP server, real BeamNG.Earth `mpsession`, and two game clients. The following need in-game validation by the host:
   - The actual BeamMP server working directory, and therefore whether the default relative `stateFile` lands inside `Resources/Server/CargoEarthCoop/data/`.
@@ -132,6 +136,9 @@ The suite runs in Node with fengari (Lua 5.3 in JS) plus Node-side checks. Co-op
 - Convoy creation is limited to `maxConvoys` at a time; when the limit is reached a claim still succeeds as a plain claim with no `convoyId`.
 - Chat notices use `MP.SendChatMessage(-1, text)`; verify that signature in-game or set `announce = false`.
 - A joiner must have no active job (stock one-active-job rule); the phone's **Join** button is disabled while a job is active and `coop.joinConvoy` refuses with "Finish your active job first.".
-- Taxi/bus/coach/tow convoy rules, automatic packaging/install, and a two-client acceptance run are planned for phases 3–4.
+- Taxi and tow are covered by automated tests only; the in-game behaviour still needs manual validation: claiming a taxi ride should switch the work mode to Taxi (mode UI, taxi eligibility hint, passengers boarding), and a tow claim without a trailer should add the borrowed-trailer legs to the claimer only.
+- Bus, coach and company-shift jobs are personal and never appear on the shared board; taxi offers are shared but cannot be joined as a convoy.
+- The taxi mode switch on claim only happens when the claimer has no active job and is not employed; otherwise the stock take path refuses the job and the board entry is closed as `failed`.
+- Automatic packaging/install and a two-client acceptance run are planned for phase 4.
 - Personal-to-personal used-car selling to another player is not part of v1; the stock buy-damaged → repair → resell loop in the personal career is unchanged and works in co-op.
 - Compatibility: tested in Node/fengari; Lua bitwise ops were avoided on the client path for fengari 0.1.5.

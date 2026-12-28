@@ -28,7 +28,8 @@ take jobs on a new server.
 
 ## 2. Host auto-updater (`coop/host-updater.py`)
 
-Python 3.9+, standard library only. It reads `updater.json` (see `host-updater.example.json`):
+Python 3.9+, standard library only. It reads `updater.json` (see `host-updater.example.json`, already set to
+`topofarasakatower/cargo-earth-coop`):
 
 | key | meaning |
 |---|---|

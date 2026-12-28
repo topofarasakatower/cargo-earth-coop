@@ -1,6 +1,6 @@
 {
   "server_dir": "C:/BeamMP-Server",
-  "repo": "OWNER/cargo-earth-coop",
+  "repo": "topofarasakatower/cargo-earth-coop",
   "feed_url": "",
   "interval_seconds": 900,
   "timeout_seconds": 60,

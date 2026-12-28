@@ -41,15 +41,18 @@ visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/C
      savavališkai.
 8. Nepaleisk BeamNG iš naujo be mano sutikimo; tiesiog pasakyk, kad reikia visiškai restartuoti BeamNG.
 
-## Automatiniai atnaujinimai (jei aš duosiu GitHub repo `OWNER/REPO`)
+## Automatiniai atnaujinimai (GitHub repo `topofarasakatower/cargo-earth-coop`)
 
-9. Šalia yra `host-updater.py`, `host-updater.example.json`, `UPDATES.md`. Jei nurodysiu savo GitHub repo ir noriu
-   auto-atnaujinimų: sukurk `%LOCALAPPDATA%\CargoEarth\coop-updater\`, nukopijuok ten `host-updater.py`, pagal pavyzdį
-   sukurk `updater.json` (`server_dir` = rastas BeamMP serverio aplankas, `repo` = mano `OWNER/REPO`,
-   `restart_command` palik tuščią arba įrašyk mano serverio restarto komandą), paleisk
-   `python host-updater.py --config updater.json --check`, tada įregistruok Windows scheduled task kas 15 min
-   (komanda yra `UPDATES.md`) ir pranešk, ar įregistravo. Jei repo nenurodžiau – tiesiog pasakyk, kad updaterį galima
-   įjungti vėliau, ir nekurkti scheduled task.
+9. Šalia yra `host-updater.py`, `host-updater.example.json`, `UPDATES.md`. Įjunk auto-atnaujinimus:
+   - sukurk `%LOCALAPPDATA%\CargoEarth\coop-updater\`, nukopijuok ten `host-updater.py`;
+   - sukurk `updater.json` pagal `host-updater.example.json`: `server_dir` = rastas BeamMP serverio aplankas,
+     `repo` = `topofarasakatower/cargo-earth-coop`, `restart_command` palik tuščią (arba įrašyk serverio restarto
+     komandą, jei žinai, kaip jis paleidžiamas); `interval_seconds` 900, `keep_backups` 3, `log_file`
+     `coop-updater.log`;
+   - paleisk `python host-updater.py --config updater.json --check` ir parodyk man rezultatą;
+   - jei `--check` veikia, įregistruok Windows scheduled task kas 15 min (komanda yra `UPDATES.md`), paleisk jį kartą
+     ir pranešk, ar įregistravo.
+   Jei kas nors nepavyksta (pvz., `server_dir` nerastas), nesukurk scheduled task ir pasakyk, ko trūksta.
 
 ## Ko NEDARYTI
 

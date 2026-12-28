@@ -122,3 +122,10 @@ run(fs.readFileSync('tests/coop-adapters.lua', 'utf8'), 'tests/coop-adapters.lua
   if (!src.includes("a == 'coopJoinConvoy'")) throw new Error('co-op phone hook missing (phoneAction coopJoinConvoy): ' + "a == 'coopJoinConvoy'")
   console.log('Co-op phone state and actions wired')
 }
+{
+  const src = fs.readFileSync('mod/cargo_earth/lua/ge/extensions/cargoEarth/core.lua', 'utf8')
+  if (!/function M\.takeJob\(j\)\s*\n\s*if type\(j\) == 'table' and j\.taxi and S\.mode ~= 'taxi' and not S\.job and not S\.career\.employment then M\.setMode\('taxi'\) end/.test(src)) {
+    throw new Error('M.takeJob must switch to taxi mode before injecting a claimed taxi ride')
+  }
+  console.log('Co-op taxi injection: claimed taxi rides switch work mode first')
+}

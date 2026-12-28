@@ -1539,6 +1539,7 @@ function M.take(i) takeJob(S.offers[i]) end
 
 -- co-op: take a job supplied by the shared board (true when it was added to S.orders)
 function M.takeJob(j)
+  if type(j) == 'table' and j.taxi and S.mode ~= 'taxi' and not S.job and not S.career.employment then M.setMode('taxi') end
   local n = #S.orders
   takeJob(j)
   return #S.orders > n

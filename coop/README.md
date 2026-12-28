@@ -41,6 +41,7 @@ Build output (under `dist/`, git-ignored):
   Resources/Client/cargo_earth_coop_0.15.0-coop.1.zip
   README.md                                      this file
   ACCEPTANCE.md                                  two-client acceptance checklist
+  PROMPT-OPENCODE-LT.md                          Lithuanian prompt for an AI agent (OpenCode) to install the bundle
   LICENSE                                        MIT (modified Cargo Earth, original copyright preserved)
   ```
 

@@ -135,7 +135,8 @@ function buildBundle(root, outDir) {
     path.join(dir, 'Resources', 'Server', 'CargoEarthCoop', 'main.lua'))
   const clientZip = path.join(dir, 'Resources', 'Client', 'cargo_earth_coop_' + version + '.zip')
   buildClientZip(root, clientZip)
-  for (const [from, to] of [['coop/README.md', 'README.md'], ['coop/ACCEPTANCE.md', 'ACCEPTANCE.md'], ['LICENSE', 'LICENSE']]) {
+  for (const [from, to] of [['coop/README.md', 'README.md'], ['coop/ACCEPTANCE.md', 'ACCEPTANCE.md'],
+    ['coop/PROMPT-OPENCODE-LT.md', 'PROMPT-OPENCODE-LT.md'], ['LICENSE', 'LICENSE']]) {
     fs.copyFileSync(path.join(root, from), path.join(dir, to))
   }
   const files = listFiles(dir)

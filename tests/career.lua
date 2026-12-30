@@ -411,6 +411,16 @@ local function advance(core, n)
   for _ = 1, n or 20 do core.onUpdate(0.5, 0.5) end
 end
 
+test('shared co-op payout grant credits only its idempotent personal amount', function()
+  local core, s = fresh()
+  local grant = { grantId = 'sj1:pay:alice', amount = 51, title = 'Freight delivery' }
+  assert(core.applySharedGrant(grant) == true)
+  assert(s.career.money == 1051)
+  assert(core.applySharedGrant(grant) == false)
+  assert(s.career.money == 1051, 'replayed server grant must not credit the wallet twice')
+  assert(s.career.accounts.settled[grant.grantId] == true)
+end)
+
 test('Jobs settings selects profiles without changing work and saves only the requested range', function()
   local core, s = fresh()
   s.job = {id = 'keep-current-job'}
@@ -979,6 +989,65 @@ test('native parts edits show a priced checkout and charge only on confirmation'
   local paid = core.garageDo('buyParts', checkout.revision)
   assert(not s.parts and not paid.parts and s.career.money == 10000 - checkout.cost)
   assert(s.career.garage.car.parts.engine == 'new_engine' and s.career.garage.inventory.old_engine == 1)
+end)
+
+test('phone tuning starts a safe parts preview without opening BeamNG Vehicle Config', function()
+  local core, s = partsFixture()
+  local opened = false
+  core.G.openParts = function() opened = true; return true end
+  core.G.compatible = function() return {'new_engine'} end
+  core.G.part = function(_, name)
+    if name == 'pigeon' then return {slots2 = {{name = 'engine', description = 'Engine'}}} end
+    return {information = {name = name, value = 200}}
+  end
+  vehicle.slotPartMap = {['/'] = 'pigeon', ['/engine/'] = 'old_engine'}
+  local tree = {chosenPartName = 'pigeon', children = {engine = {chosenPartName = 'old_engine'}}}
+  vehicle.tree = tree
+  core.G.captureConfig = function() return {partsTree = copy(tree)} end
+  local applied
+  core.G.applyTree = function(nextTree) applied = nextTree end
+  local result = core.garageDo('phoneParts')
+  assert(s.parts and s.parts.phone, 'phone tuning has its own checkout session')
+  assert(result.parts and result.parts.phone, 'phone state identifies its tuning session')
+  assert(not opened, 'phone tuning must not navigate to the native parts editor')
+  assert(result.parts.slots and result.parts.slots[1].path == '/engine/', 'phone receives compatible slot options')
+  local changed = core.garageDo('setPhonePart', '/engine/', 'new_engine')
+  assert(applied and applied.children.engine.chosenPartName == 'new_engine', 'selected compatible part reaches the game tree')
+  assert(changed.parts.waiting, 'checkout waits for BeamNG to apply the selected configuration')
+  local before = applied
+  vehicle.data = {}
+  core.garageDo('setPhonePart', '/engine/', 'not_compatible')
+  assert(applied == before, 'a part not listed as compatible is rejected')
+  assert(s.career.money == 10000, 'preview does not charge the wallet')
+  vehicle.slotPartMap['/engine/'] = 'new_engine'
+  local checkout = core.garageState().parts
+  assert(checkout.canBuy and checkout.cost > 0, 'phone selections use the real checkout quote')
+  core.garageDo('buyParts', checkout.revision)
+  assert(not s.parts and s.career.money == 10000 - checkout.cost, 'phone checkout charges only on confirmation')
+end)
+
+test('phone tuning refuses blocked sessions and failed previews cannot be checked out', function()
+  local core, s = partsFixture()
+  core.G.compatible = function() return {'new_engine'} end
+  core.G.part = function(_, name)
+    if name == 'pigeon' then return {slots2 = {{name = 'engine', description = 'Engine'}}} end
+    return {information = {name = name, value = 200}}
+  end
+  vehicle.slotPartMap = {['/'] = 'pigeon', ['/engine/'] = 'old_engine'}
+  local tree = {chosenPartName = 'pigeon', children = {engine = {chosenPartName = 'old_engine'}}}
+  vehicle.tree = tree
+  core.G.captureConfig = function() return {partsTree = copy(tree)} end
+  local calls = 0
+  core.G.applyTree = function() calls = calls + 1; error('preview failed') end
+  core.garageDo('phoneParts')
+  s.parts.blocked = 'Finish the current order first.'
+  core.garageDo('setPhonePart', '/engine/', 'new_engine')
+  assert(calls == 0, 'blocked sessions cannot change the car')
+  s.parts.blocked = nil
+  local failed = core.garageDo('setPhonePart', '/engine/', 'new_engine')
+  assert(calls == 1 and not failed.parts.canBuy, 'an uncertain apply result requires discard, not checkout')
+  core.garageDo('cancelParts')
+  assert(not s.parts and s.career.money == 10000, 'discard restores the paid configuration without charging')
 end)
 
 test('a new engine or gearbox from the parts shop is as new, never cheaper than its rebuild; a refitted spare keeps its wear', function()
@@ -3438,6 +3507,42 @@ test('customers tip by speed and the order\'s condition, not by how it was drive
   assert(done.tip == math.floor(fast(job) * 0.5 + 0.5), 'speed tip halved, no intact tip')
 end)
 
+test('shared delivery submits its calculated total without paying the full local contract', function()
+  local marker = package.loaded['cargoEarth/marker']
+  marker.PICKUP_RADIUS, marker.PICKUP_RANGE, marker.pickupDistance = 5, 250, function() return nil end
+  local core, s = fresh()
+  s.career.garage.debt = 0
+  s.fidx = food.index({restaurants = {{'r1', 50, 14, 50, 14, 'Shared Pizza', 'pizza', 'Town'}},
+    cats = {'pizza'}, tile = 0.05}, function() return {{50.02, 14, 50.02, 14, 'Street 5', 'Town'}} end)
+  advance(core, 2)
+  core.phoneAction('online')
+  for _ = 1, 60 do
+    advance(core, 2)
+    if core.phoneState().screen == 'incoming' then break end
+  end
+  core.phoneAction('accept')
+  local job = s.job
+  job.coop = { sharedJobId = 'sj-test', role = 'driver', rev = 1 }
+  pose.lat, pose.lon = job.from.g[1], job.from.g[2]
+  advance(core)
+  pose.lat, pose.lon = job.to.g[1], job.to.g[2]
+  local beforeMoney, beforeCount = s.career.money, s.career.delivered or 0
+  local sent
+  local transition = core.coop.sharedTransition
+  core.coop.sharedTransition = function(id, action, totalPay)
+    sent = { id = id, action = action, totalPay = totalPay }
+    return true
+  end
+  advance(core)
+  core.coop.sharedTransition = transition
+  local done = core.phoneState().done
+  assert(sent and sent.id == 'sj-test' and sent.action == 'delivered')
+  assert(sent.totalPay == done.pay + done.tip, 'server receives the quality-adjusted full contract total')
+  assert(s.career.money == beforeMoney, 'shared completion must not credit the full contract locally')
+  assert(s.career.delivered == beforeCount + 1 and #s.career.history > 0,
+    'shared completion still records local career progress')
+end)
+
 ------------------------------------------------------------------------------------------ 0.6: special cargo
 
 local special = require('cargoEarth/special')
@@ -4173,6 +4278,64 @@ test('bus depot marker: selection never spawns a bus until your car parks inside
   core.busDepotTick(pose, 2)
   assert(spawns == 1 and not s.busDepot and s.career.garage.car.model == 'citybus')
   assert(s.career.employment.personalGarage.car.model == 'pigeon', 'your own car is stored before replacement')
+end)
+
+test('bus depot collection uses the projected accessible parking point', function()
+  local core, s = fresh()
+  core.setMode('bus')
+  s.busIdx = bus.index()
+  bus.set(s.busIdx, busData())
+  s.busBoard = bus.board(s.busIdx, pose.lat, pose.lon)
+  core.busSelect(s.busBoard[1].id)
+  local yard = s.busDepot.offer.yard
+  pose.lat, pose.lon = yard.g[1] + 0.001, yard.g[2]
+  local marker = require('cargoEarth/marker')
+  local areaDistance = marker.areaDistance
+  marker.areaDistance = function(_, key, g, radius, _, project)
+    assert(key == 'busDepot' and g == yard.g and radius == bus.DEPOT_RADIUS and project)
+    return 4
+  end
+  local info = core.busDepotInfo(pose)
+  marker.areaDistance = areaDistance
+  assert(info.inZone, 'standing by the accessible marker counts even when the station center is distant')
+end)
+
+test('bus depot collection starts at the projected accessible point', function()
+  local core, s = fresh()
+  core.setMode('bus')
+  s.busIdx = bus.index()
+  bus.set(s.busIdx, busData())
+  s.busBoard = bus.board(s.busIdx, pose.lat, pose.lon)
+  core.busSelect(s.busBoard[1].id)
+  local yard = s.busDepot.offer.yard
+  pose.lat, pose.lon = yard.g[1] + 0.001, yard.g[2]
+  local marker = require('cargoEarth/marker')
+  local areaDistance = marker.areaDistance
+  marker.areaDistance = function(_, key, g, radius, _, project)
+    assert(key == 'busDepot' and g == yard.g and radius == bus.DEPOT_RADIUS and project)
+    return 4
+  end
+  core.busDepotTick(pose, bus.PARK_S)
+  marker.areaDistance = areaDistance
+  assert(s.career.employment and not s.busDepot,
+    'company start must use the same accessible projected point as the pickup timer')
+  assert(s.career.garage.car.model == 'citybus')
+end)
+
+test('bus depot collection does not fall back to the inaccessible raw station point', function()
+  local core, s = fresh()
+  core.setMode('bus')
+  s.busIdx = bus.index()
+  bus.set(s.busIdx, busData())
+  s.busBoard = bus.board(s.busIdx, pose.lat, pose.lon)
+  core.busSelect(s.busBoard[1].id)
+  pose.lat, pose.lon = s.busDepot.offer.yard.g[1], s.busDepot.offer.yard.g[2]
+  local marker = require('cargoEarth/marker')
+  local areaDistance = marker.areaDistance
+  marker.areaDistance = function() return bus.DEPOT_RADIUS + 1 end
+  local info = core.busDepotInfo(pose)
+  marker.areaDistance = areaDistance
+  assert(info and not info.inZone, 'projected distance must be authoritative when available')
 end)
 
 test('bus pickup preserves the selected depot when discovery refreshes or removes its board entry', function()
@@ -6675,6 +6838,9 @@ test('used-car list: picture and numbers come from the game list without a spawn
         base = { key = 'base', preview = '/vehicles/pigeon/base.jpg', Power = 40, Torque = 80, Weight = 610,
           ['Top Speed'] = 25, ['0-100 km/h'] = 21.34, Drivetrain = 'RWD', Transmission = 'Manual', ['Fuel Type'] = 'Gasoline',
           aggregates = { ['Body Style'] = { Pickup = true }, Years = { min = 1990, max = 2004 } } } } }
+    elseif m == 'previewmod' then
+      return { model = { default_pc = 'sport', preview = '/ui/images/appDefault.png' }, configs = {
+        sport = { preview = '/vehicles/previewmod/sport.png' } } }
     elseif m == 'modcar' then
       return { model = { preview = '/ui/images/appDefault.png' }, configs = { a = { key = 'a', preview = '/ui/images/appDefault.png' } } }
     end
@@ -6687,6 +6853,10 @@ test('used-car list: picture and numbers come from the game list without a spawn
     assert(i.sprint == 21.3 and i.drivetrain == 'RWD' and i.body == 'Pickup' and i.brand == 'Ibishu' and i.years.min == 1990)
     gamecar.carInfo('pigeon', 'base')
     assert(asked == 1, 'cached per config')
+    assert(gamecar.carInfo('pigeon', 'missing').preview == '/vehicles/pigeon/default.jpg',
+      'missing config uses the model picture')
+    assert(gamecar.carInfo('previewmod', '').preview == '/vehicles/previewmod/sport.png',
+      'a model without a cover uses its default config picture, including installed mods')
     local m = gamecar.carInfo('modcar', 'a')
     assert(m and m.preview == nil and m.power == nil, 'the game\'s default picture means no picture')
     assert(gamecar.carInfo('gone', 'x') == nil and gamecar.carInfo(nil, 'x') == nil)
@@ -8031,4 +8201,127 @@ test('Co-op taxi claim switches to Taxi only when the ride can be taken', functi
   assert(s.mode == 'taxi' and s.job and s.job.taxi and s.orders[1].job.coop.boardId == '5')
   assert(s.offers ~= sentinel, 'offers were regenerated for the new work mode')
   freeSeats = nil
+end)
+
+test('co-op transfer exports only a sanitized owned parked car', function()
+  local garage = require('cargoEarth/garage')
+  local G = { modelExists = function(model) return model == 'pigeon' end }
+  local g = {
+    car = { model = 'pigeon', key = 'active', name = 'Current Pigeon' },
+    parked = {{
+      fleetId = 'local-fleet-7', model = 'pigeon', key = 'base', name = 'Transfer Pigeon',
+      km = 1250, condition = 0.82, paid = 9000,
+      config = { format = 2, model = 'pigeon', parts = { body = 'pigeon' } },
+      parts = { body = 'pigeon' }, physicalDamage = { hood = 0.5 }, damageFile = 'local-damage.json',
+      insurance = { policy = 'private' },
+      service = { nextAt = 50 }, sellerLat = 50, sellerLon = 14,
+    }},
+  }
+  local car, err = garage.exportTransferCar(G, g, 'local-fleet-7')
+  assert(car, tostring(err))
+  assert(car.model == 'pigeon' and car.name == 'Transfer Pigeon' and car.km == 1250)
+  for _, field in ipairs({ 'fleetId', 'physicalDamage', 'damageFile', 'driver', 'hired', 'insurance', 'service', 'sellerLat', 'sellerLon' }) do
+    assert(car[field] == nil, 'transfer must exclude local field ' .. field)
+  end
+  assert(#tostring(car.config.parts.body) < 128, 'config is bounded')
+  local active, activeErr = garage.exportTransferCar(G, g, 'active')
+  assert(active == nil and activeErr, 'the currently driven car is not an exportable parked car')
+end)
+
+test('co-op transfer rejects loaner or hired parked cars', function()
+  local garage = require('cargoEarth/garage')
+  local G = { modelExists = function() return true end }
+  local g = { parked = {
+    { fleetId = 'loaner', model = 'pigeon', loaner = true, config = { model = 'pigeon', parts = {} } },
+    { fleetId = 'driver', model = 'pigeon', driver = { name = 'Driver' }, config = { model = 'pigeon', parts = {} } },
+  }}
+  assert(garage.exportTransferCar(G, g, 'loaner') == nil)
+  assert(garage.exportTransferCar(G, g, 'driver') == nil)
+end)
+
+test('co-op transfer import is idempotent and rejects invalid car data', function()
+  local garage = require('cargoEarth/garage')
+  local G = { modelExists = function(model) return model == 'pigeon' end }
+  local g = { parked = {}, transferReceipts = {} }
+  local transfer = {
+    model = 'pigeon', key = 'base', name = 'Transferred Pigeon',
+    km = 1250, condition = 0.82, paid = 9000,
+    config = { format = 2, model = 'pigeon', parts = { body = 'pigeon' } },
+    parts = { body = 'pigeon' },
+  }
+  local ok, receipt = garage.importTransferCar(G, g, transfer, 'tx:one')
+  assert(ok, tostring(receipt))
+  local count = #g.parked
+  local again, sameReceipt = garage.importTransferCar(G, g, transfer, 'tx:one')
+  assert(again and #g.parked == count, 'a repeated transaction cannot duplicate the car')
+  assert(sameReceipt == receipt or (type(sameReceipt) == 'table' and sameReceipt.txId == 'tx:one'),
+    'retry returns the same transaction receipt')
+  local before = #g.parked
+  local invalid = copy(transfer)
+  invalid.model = 'missing-model'
+  assert(garage.importTransferCar(G, g, invalid, 'tx:bad') == nil)
+  assert(#g.parked == before, 'invalid model is rejected before mutation')
+end)
+
+test('co-op transfer receipts validate as bounded local garage state', function()
+  local core, s = fresh()
+  local garage = require('cargoEarth/garage')
+  local career = copy(s.career)
+  local car = {
+    model = 'pigeon', key = 'base', name = 'Transfer Pigeon', km = 12,
+    condition = 0.9, paid = 3000, config = { format = 2, model = 'pigeon', parts = { body = 'pigeon' } },
+  }
+  local ok, receipt = garage.importTransferCar({ modelExists = function(model) return model == 'pigeon' end },
+    career.garage, car, 'tx:persist')
+  assert(ok and receipt)
+  assert(persistence.valid(career), 'import receipt should remain valid career data')
+  persistence.save(write, read, 'transfer-save', career)
+  local loaded = persistence.load(read, 'transfer-save')
+  assert(loaded.garage.transferReceipts['tx:persist'].fleetId == receipt.fleetId,
+    'import receipt survives normal career save/load')
+
+  local malformed = copy(career)
+  malformed.garage.transferReceipts['tx:other'] = { txId = 'tx:wrong', fleetId = receipt.fleetId, status = 'imported' }
+  assert(not persistence.valid(malformed), 'receipt key must match its transaction id')
+
+  local oversized = copy(career)
+  for i = 1, 129 do
+    local id = 'tx:' .. tostring(i)
+    oversized.garage.transferReceipts[id] = { txId = id, fleetId = 'f' .. tostring(i), status = 'imported' }
+  end
+  assert(not persistence.valid(oversized), 'receipt count must be bounded')
+end)
+
+test('co-op core adapters export parked cars and import with a durable idempotency receipt', function()
+  local core, s = fresh()
+  core.G.modelExists = function(model) return model == 'pigeon' end
+  local g = s.career.garage
+  g.parked = { { fleetId = 9, model = 'pigeon', key = 'base', name = 'Parked Pigeon',
+    config = { format = 2, model = 'pigeon', parts = { body = 'pigeon' } }, km = 12, condition = 0.9 } }
+  local transfer = assert(core.coopMarketExportCar('9', 'market_tx_export'))
+  assert(transfer.model == 'pigeon' and transfer.fleetId == nil)
+  local recovered = assert(core.coopMarketExportCar(nil, 'market_tx_export'))
+  assert(recovered.model == transfer.model and recovered.config.model == transfer.config.model,
+    'seller can rebuild an ephemeral transfer after reconnect from its local receipt')
+  local ok, receipt = core.coopMarketImportCar(transfer, 'market_tx_1')
+  assert(ok and receipt.txId == 'market_tx_1')
+  local count = #g.parked
+  local again, same = core.coopMarketImportCar(transfer, 'market_tx_1')
+  assert(again and #g.parked == count and same.txId == receipt.txId)
+  assert(s.career.accounts == nil or not s.career.accounts.settled['market_tx_1'],
+    'vehicle import receipt does not change wallet settlement')
+end)
+
+test('co-op market settlement is local, replay-safe, and removes only the recorded seller car', function()
+  local core, s = fresh()
+  local g, c = s.career.garage, s.career
+  core.G.modelExists = function(model) return model == 'pigeon' end
+  g.parked = { { fleetId = 9, model = 'pigeon', key = 'base', name = 'Seller Pigeon',
+    config = { format = 2, model = 'pigeon', parts = { body = 'pigeon' } } } }
+  assert(core.coopMarketExportCar('9', 'market_tx_sale'))
+  local before = c.money
+  assert(core.coopMarketSettle('market_tx_sale', 'seller', 1200))
+  assert(c.money == before + 1200 and #g.parked == 0)
+  assert(core.coopMarketSettle('market_tx_sale', 'seller', 1200))
+  assert(c.money == before + 1200 and #g.parked == 0, 'seller replay cannot credit twice')
 end)

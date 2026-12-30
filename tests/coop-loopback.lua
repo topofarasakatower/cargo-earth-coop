@@ -24,17 +24,22 @@ _G.AddEventHandler = function(name, fn) handlers[current][name] = fn end
 
 local function newClient(pid, name, mode)
   local S = { mode = mode or 'trucking', job = nil, orders = {}, offers = {}, personal = { money = 1000 } }
-  local self = { pid = pid, name = name, S = S, handlers = {}, takeOk = true }
+  local self = { pid = pid, name = name, S = S, handlers = {}, takeOk = true, marketImports = {} }
   handlers[pid] = self.handlers
   function self.takeJob(job)
     if not self.takeOk or S.job then return false end
     S.job = job; S.orders[#S.orders + 1] = { job = job, phase = 'toPickup' }; return true
   end
   function self.generate() end
+  function self.importMarketCar(car, txId)
+    self.marketImports[txId] = (self.marketImports[txId] or 0) + 1
+    return true, { txId = txId, fleetId = 'imported-' .. txId, status = 'imported' }
+  end
   function self.enter() current = pid; return self end
   package.loaded['cargoEarth/coop'] = nil
   local coop = require('cargoEarth/coop')
-  coop.setup({ takeJob = self.takeJob, generate = self.generate }, S, { inOwnCar = function() return true end })
+  coop.setup({ takeJob = self.takeJob, generate = self.generate, coopMarketImportCar = self.importMarketCar }, S,
+    { inOwnCar = function() return true end })
   self.coop = coop
   clients[#clients + 1] = self; byPid[pid] = self
   return self
@@ -65,7 +70,11 @@ local function newServer(fs)
 end
 
 local methods = { ceCoopHello = 'onHello', ceCoopBoardPublish = 'onBoardPublish', ceCoopBoardClaim = 'onBoardClaim',
-  ceCoopBoardClose = 'onBoardClose', ceCoopConvoyJoin = 'onConvoyJoin', ceCoopConvoyUpdate = 'onConvoyUpdate' }
+  ceCoopBoardClose = 'onBoardClose', ceCoopConvoyJoin = 'onConvoyJoin', ceCoopConvoyUpdate = 'onConvoyUpdate',
+  ceCoopSharedJoin = 'onSharedJoin', ceCoopSharedTransition = 'onSharedTransition',
+  ceCoopSharedGrantAck = 'onSharedGrantAck', ceCoopMarketPublish = 'onMarketPublish',
+  ceCoopMarketReserve = 'onMarketReserve', ceCoopMarketSellerConfirm = 'onMarketSellerConfirm',
+  ceCoopMarketCommit = 'onMarketCommit' }
 
 local function flush()
   local n = 0
@@ -433,4 +442,75 @@ do
   print('coop-loopback scenario11 ok')
 end
 
+-- Shared jobs keep one canonical server identity across all crew members.
+do
+  freshWorld(); rt = newServer()
+  local alice = newClient(1, 'Alice')
+  local bob = newClient(2, 'Bob')
+  worldUp({ alice, bob })
+  publishOffers(alice, 1); flush()
+  local offer = assert(firstOpen(bob))
+  alice.enter()
+  assert(alice.coop.takeShared(tostring(offer.boardId)))
+  flush()
+  local leader = assert(alice.coop.sharedJob())
+  assert(leader.jobId and leader.stage == 'accepted' and leader.role == 'driver')
+  local phone = alice.coop.phoneState()
+  assert(phone.sharedJob and phone.sharedJob.title and phone.sharedJob.stage == 'accepted')
+  assert(phone.sharedJob.localRole == 'driver' and phone.sharedJob.nextAction)
+  assert(phone.sharedJob.crew[1].name == 'Alice' and phone.sharedJob.crew[1].role == 'driver')
+  bob.enter()
+  assert(bob.coop.joinSharedJob(leader.jobId))
+  flush()
+  local crew = assert(bob.coop.sharedJob())
+  assert(crew.jobId == leader.jobId and crew.role == 'crew' and #crew.members == 2)
+  assert(alice.coop.sharedJob().jobId == crew.jobId and #alice.coop.sharedJob().members == 2)
+  local rev = crew.rev
+  alice.enter(); assert(alice.coop.sharedTransition(crew.jobId, 'at_pickup')); flush()
+  assert(alice.coop.sharedJob().stage == 'at_pickup' and alice.coop.sharedJob().rev == rev + 1)
+  assert(bob.coop.sharedJob().stage == 'at_pickup' and bob.coop.sharedJob().rev == rev + 1)
+  disconnect(bob)
+  assert(rt.state.sharedJobs[1].members[2].status == 'offline')
+  rehello(bob); flush()
+  assert(bob.coop.sharedJob().jobId == leader.jobId and bob.coop.sharedJob().role == 'crew')
+  local currentRev = bob.coop.sharedJob().rev
+  alice.enter(); assert(alice.coop.sharedTransition(leader.jobId, 'loaded')); flush()
+  assert(bob.coop.sharedJob().stage == 'loaded' and bob.coop.sharedJob().rev == currentRev + 1)
+  alice.enter(); assert(alice.coop.sharedTransition(leader.jobId, 'at_delivery')); flush()
+  alice.enter(); assert(alice.coop.sharedTransition(leader.jobId, 'delivered', 101)); flush()
+  local aliceGrants, bobGrants = alice.coop.pendingSharedGrants(), bob.coop.pendingSharedGrants()
+  assert(#aliceGrants == 1 and aliceGrants[1].amount == 51)
+  assert(#bobGrants == 1 and bobGrants[1].amount == 50)
+  alice.enter(); assert(alice.coop.ackSharedGrant(aliceGrants[1].grantId)); flush()
+  assert(#alice.coop.pendingSharedGrants() == 0 and #bob.coop.pendingSharedGrants() == 1)
+  assert(#rt.state.sharedJobs == 1 and rt.state.sharedJobs[1].jobId == leader.jobId)
+end
+print('coop-loopback shared-job scenario ok')
+
+-- Marketplace relays the transfer only to the buyer and persists metadata, never the car payload.
+do
+  freshWorld(); rt = newServer()
+  local seller = newClient(1, 'Seller'); local buyer = newClient(2, 'Buyer')
+  worldUp({ seller, buyer })
+  seller.enter()
+  TriggerServerEvent('ceCoopMarketPublish', encode({ model = 'pigeon', name = 'Pigeon', price = 1200,
+    km = 12, condition = 0.9 }))
+  flush()
+  local listing = assert(rt.state.marketListings[1])
+  buyer.enter()
+  TriggerServerEvent('ceCoopMarketReserve', encode({ listingId = listing.listingId, listingRev = listing.rev, txId = 'market_tx_loop' }))
+  flush()
+  seller.enter()
+  TriggerServerEvent('ceCoopMarketSellerConfirm', encode({ txId = 'market_tx_loop', listingRev = listing.rev,
+    car = { model = 'pigeon', config = { private = true }, physicalDamage = { private = true } } }))
+  flush()
+  assert(buyer.handlers.ceCoopMarketTransfer, 'confirmed transfer is delivered to buyer')
+  local transfer = buyer.coop.marketState().transfer
+  assert(transfer and transfer.txId == 'market_tx_loop' and transfer.car.model == 'pigeon')
+  assert(transfer.car.physicalDamage == nil, 'local damage is not relayed')
+  assert(buyer.marketImports.market_tx_loop == 1 and rt.state.marketTransactions[1].status == 'committed',
+    'buyer imports before requesting and completing server commit')
+  assert(rt.state.marketTransactions[1].car == nil, 'vehicle payload is not persisted on server')
+end
+print('coop-loopback marketplace transfer relay ok')
 print('coop-loopback ok')

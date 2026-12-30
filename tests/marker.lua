@@ -221,6 +221,24 @@ streets[3] = { y = 10 }
 marker.draw(close, late, 'delivery', true, 30, false, 6)
 assert(marker.roadsideDistance({ x = 0, y = 3.5, anchorLat = 50, anchorLon = 14 }, late) < 0.1, 'close by, the spot stays')
 
+-- A bus station uses the same accessible road-edge point for its parking ring and distance check.
+map = { findClosestRoad = function() return 'a', 'b' end,
+  getMap = function() return { nodes = { a = { pos = vec3(-50, 0, 100) }, b = { pos = vec3(50, 0, 100) } } } end }
+local station = { 50, 14, x = 0, y = 150 }
+local besideStation = { lat = 50, lon = 14, x = 0, y = 0, z = 100.8, anchorLat = 50, anchorLon = 14 }
+marker.reset()
+local stationDistance = marker.areaDistance(besideStation, 'busDepot', station, 12, 0, true)
+assert(stationDistance and math.abs(stationDistance - 3.5) < 0.1,
+  'bus pickup distance uses the accessible road edge, not the station building: ' .. tostring(stationDistance))
+local areaPoints = {}
+debugDrawer.drawLineInstance = function(_, a) areaPoints[#areaPoints + 1] = a end
+marker.drawArea(besideStation, 'busDepot', station, 12, 'Park to collect your bus', 0, true)
+debugDrawer.drawLineInstance = real
+local areaY = 0
+for _, point in ipairs(areaPoints) do areaY = areaY + point.y end
+assert(#areaPoints > 0 and math.abs(areaY / #areaPoints - 3.5) < 0.1,
+  'bus pickup ring is drawn on the same accessible road edge')
+
 -- BeamNG 0.40.6: drawTriSolid takes a packed colour number and throws on a ColorF (beamng.log, 2026-11-26)
 local packedTris, threw = 0, 0
 color = function(r, g, b, a) return r * 16777216 + g * 65536 + b * 256 + a end

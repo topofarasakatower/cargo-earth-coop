@@ -1,7 +1,7 @@
 -- Cargo Earth Co-op: client session for the shared dispatch board (BeamMP + BeamNG.Earth).
 -- Strict no-op when BeamMP is absent or the server plugin does not answer.
 local P = require('cargoEarth/coop_protocol')
-local coop = { VERSION = '0.15.0-coop.2', PROTO = 1 }
+local coop = { VERSION = '0.15.0-coop.3', PROTO = 1 }
 
 local core, S, deps
 local available = false
@@ -18,11 +18,18 @@ local rev = -1
 local board = {}
 local online = {}
 local cfg = {}
+local marketListings, marketTransactions, lastMarketResult, marketTransfer, marketRecoverySent = {}, {}, nil, nil, {}
 local pendingBoardId = nil
 local pendingAt = nil
 local pendingConvoyId = nil
 local pendingConvoyAt = nil
 local convoys = {}
+local shared = nil
+local sharedGrants = {}
+local appliedSharedGrantIds = {}
+local pendingSharedBoardId = nil
+local pendingSharedJobId = nil
+local pendingSharedAt = nil
 local notice = nil
 local noticeAt = nil
 local nextPublishAt = 0
@@ -72,6 +79,79 @@ local function hasLocalConvoy(cid)
   return false
 end
 
+local function localSharedJob(jobId)
+  if type(S) ~= 'table' then return nil end
+  for _, order in ipairs(type(S.orders) == 'table' and S.orders or {}) do
+    local job = type(order) == 'table' and order.job
+    if type(job) == 'table' and type(job.coop) == 'table'
+      and tostring(job.coop.sharedJobId or '') == tostring(jobId) then return job end
+  end
+  if type(S.job) == 'table' and type(S.job.coop) == 'table'
+    and tostring(S.job.coop.sharedJobId or '') == tostring(jobId) then return S.job end
+  return nil
+end
+
+local function applySharedSnapshot(view)
+  if type(view) ~= 'table' then shared = nil; return true end
+  if shared and tostring(shared.jobId) == tostring(view.jobId) and (tonumber(view.rev) or -1) < (tonumber(shared.rev) or -1) then
+    return true
+  end
+  local job = P.sharedJobCopy(view.jobId, view, playerKey)
+  if not job then return false end
+  shared = view
+  local localJob = localSharedJob(view.jobId)
+  if localJob then
+    localJob.coop.role, localJob.coop.stage, localJob.coop.rev = job.coop.role, job.coop.stage, job.coop.rev
+  elseif view.status == 'active' and core and type(core.takeJob) == 'function' then
+    local ok, taken = pcall(core.takeJob, job)
+    if not ok or taken ~= true then
+      notice, noticeAt = 'Cannot take this shared job here (check your vehicle).', clock
+      send('ceCoopSharedTransition', { jobId = view.jobId, expectedRev = view.rev, action = 'failed' })
+      return false
+    end
+  end
+  return true
+end
+
+local function onSharedJob(m)
+  if not welcomed then return end
+  if not applySharedSnapshot(m.job) then
+    notice, noticeAt = 'Invalid shared job from server.', clock
+  end
+  pendingSharedBoardId, pendingSharedJobId, pendingSharedAt = nil, nil, nil
+end
+
+local function onSharedGrant(m)
+  if not welcomed or type(m) ~= 'table' or type(m.grantId) ~= 'string' then return end
+  if appliedSharedGrantIds[m.grantId] then
+    send('ceCoopSharedGrantAck', { grantId = m.grantId })
+    return
+  end
+  if sharedGrants[m.grantId] then return end
+  local grant = {
+    jobId = m.jobId, grantId = m.grantId, amount = tonumber(m.amount) or 0,
+    title = tostring(m.title or ''), outcome = m.outcome,
+  }
+  sharedGrants[m.grantId] = grant
+  if not core or type(core.applySharedGrant) ~= 'function' then return end
+  local ok, applied = pcall(core.applySharedGrant, grant)
+  local alreadySettled = false
+  if not ok or applied ~= true then
+    local state = type(core.state) == 'function' and core.state() or nil
+    local settled = state and state.career and state.career.accounts and state.career.accounts.settled
+    alreadySettled = type(settled) == 'table' and settled[m.grantId] == true
+    if not alreadySettled then return end
+  end
+  appliedSharedGrantIds[m.grantId] = true
+  coop.ackSharedGrant(m.grantId)
+end
+
+local function onSharedError(m)
+  pendingSharedBoardId, pendingSharedJobId, pendingSharedAt = nil, nil, nil
+  notice = 'Shared job request failed (' .. tostring(m.err or 'server') .. ').'
+  noticeAt = clock
+end
+
 local function onWelcome(m)
   if m.proto ~= coop.PROTO then
     refused, welcomed, refusedReason = true, false, 'version'
@@ -88,6 +168,7 @@ local function onWelcome(m)
   online = type(m.online) == 'table' and m.online or {}
   cfg = type(m.config) == 'table' and m.config or {}
   notice, noticeAt = nil, nil
+  applySharedSnapshot(m.sharedJob)
   reconcile()
   -- a convoy job that ended while away from the server is reported on rejoin
   for _, cv in ipairs(convoys) do
@@ -204,6 +285,75 @@ local function onBoardError(m)
   noticeAt = clock
 end
 
+local function onMarketState(m)
+  marketListings, marketTransactions = {}, {}
+  if type(m.listings) == 'table' then
+    for i, item in ipairs(m.listings) do
+      if i > 500 then break end
+      local summary = type(item) == 'table' and P.marketListing(item.summary)
+      if summary and type(item.listingId) == 'string' and type(item.ownerKey) == 'string'
+        and type(item.ownerName) == 'string' and type(item.rev) == 'number'
+        and (item.state == 'open' or item.state == 'reserved' or item.state == 'sold' or item.state == 'withdrawn')
+        and type(item.expiresAt) == 'number' then
+        marketListings[#marketListings + 1] = { listingId = item.listingId, rev = item.rev, ownerKey = item.ownerKey,
+          ownerName = item.ownerName, summary = summary, state = item.state, expiresAt = item.expiresAt,
+          pending = item.state == 'reserved' }
+      end
+    end
+  end
+  if type(m.transactions) == 'table' then
+    for i, tx in ipairs(m.transactions) do
+      if i > 100 then break end
+      if type(tx) == 'table' and type(tx.txId) == 'string' and type(tx.listingId) == 'string'
+        and (tx.status == 'reserved' or tx.status == 'confirmed' or tx.status == 'committed' or tx.status == 'aborted') then
+        local receipt = { txId = tx.txId, listingId = tx.listingId, status = tx.status,
+          buyer = tx.buyer == true, seller = tx.seller == true, amount = tx.amount }
+        marketTransactions[#marketTransactions + 1] = receipt
+        if welcomed and receipt.status == 'committed' and type(core) == 'table'
+          and type(core.coopMarketSettle) == 'function' and type(receipt.amount) == 'number' then
+          local role = receipt.buyer and 'buyer' or (receipt.seller and 'seller' or nil)
+          if role then
+            local ok, settled = pcall(core.coopMarketSettle, receipt.txId, role, receipt.amount)
+            if ok and settled then send('ceCoopMarketReceiptAck', { txId = receipt.txId }) end
+          end
+        elseif welcomed and receipt.status == 'confirmed' and receipt.seller and not marketRecoverySent[receipt.txId] then
+          for _, listing in ipairs(marketListings) do
+            if listing.listingId == receipt.listingId and listing.state == 'reserved'
+              and coop.confirmMarketSeller(receipt.txId, listing.rev) then
+              marketRecoverySent[receipt.txId] = true
+              break
+            end
+          end
+        end
+      end
+    end
+  end
+end
+
+local function onMarketResult(m)
+  local actions = { publish = true, withdraw = true, reserve = true, sellerConfirm = true,
+    commit = true, abort = true, ack = true }
+  if not actions[m.action] then return end
+  lastMarketResult = {
+    action = m.action,
+    result = type(m.result) == 'table' and P.sanitize(m.result) or m.result == true,
+    err = type(m.err) == 'string' and m.err:sub(1, 64) or nil,
+  }
+end
+
+local function onMarketTransfer(m)
+  if not welcomed or type(m.txId) ~= 'string' or #m.txId > 80 or not m.txId:match('^[%w:_%-]+$')
+    or type(m.car) ~= 'table' or type(core) ~= 'table' or type(core.coopMarketImportCar) ~= 'function' then return end
+  local car = {}
+  for _, key in ipairs({ 'model', 'key', 'name', 'kind', 'km', 'condition', 'paid', 'config', 'parts', 'faults' }) do
+    if m.car[key] ~= nil then car[key] = P.sanitize(m.car[key]) end
+  end
+  local ok, imported, receipt = pcall(core.coopMarketImportCar, car, m.txId)
+  marketTransfer = { txId = m.txId, car = car, imported = ok and imported == true,
+    receipt = ok and imported == true and P.sanitize(receipt) or nil, err = ok and imported ~= true and tostring(receipt or 'import_failed') or nil }
+  if marketTransfer.imported then coop.commitMarket(m.txId) end
+end
+
 local function ensureHandlers()
   if handlersAdded then return end
   local add = rawget(_G, 'AddEventHandler')
@@ -215,6 +365,19 @@ local function ensureHandlers()
     add('ceCoopClaimResult', function(data) local m = decode(data); if m then onClaimResult(m) end end, 'cargoEarthCoop')
     add('ceCoopBoardError', function(data) local m = decode(data); if m then onBoardError(m) end end, 'cargoEarthCoop')
     add('ceCoopConvoyJob', function(data) local m = decode(data); if m then onConvoyJob(m) end end, 'cargoEarthCoop')
+    add('ceCoopSharedJob', function(data) local m = decode(data); if m then onSharedJob(m) end end, 'cargoEarthCoop')
+    add('ceCoopSharedError', function(data) local m = decode(data); if m then onSharedError(m) end end, 'cargoEarthCoop')
+    add('ceCoopSharedGrant', function(data) local m = decode(data); if m then onSharedGrant(m) end end, 'cargoEarthCoop')
+    add('ceCoopMarketState', function(data) local m = decode(data); if m then onMarketState(m) end end, 'cargoEarthCoop')
+    add('ceCoopMarketResult', function(data) local m = decode(data); if m then onMarketResult(m) end end, 'cargoEarthCoop')
+    add('ceCoopMarketTransfer', function(data) local m = decode(data); if m then onMarketTransfer(m) end end, 'cargoEarthCoop')
+    for _, event in ipairs({'ceCoopTrafficRole', 'ceCoopTrafficFrame'}) do
+      add(event, function(data)
+        if type(data) ~= 'string' or #data > 98304 then return end
+        local m = decode(data)
+        if m and core and core.environment then core.environment.receiveTraffic(event, m) end
+      end, 'cargoEarthCoop')
+    end
   end)
   if ok then handlersAdded = true end
 end
@@ -223,7 +386,10 @@ local function dropSession()
   welcomed, refused = false, false
   pendingBoardId, pendingAt = nil, nil
   pendingConvoyId, pendingConvoyAt = nil, nil
+  pendingSharedBoardId, pendingSharedJobId = nil, nil
   board, convoys, online = {}, {}, {}
+  marketListings, marketTransactions, lastMarketResult, marketTransfer, marketRecoverySent = {}, {}, nil, nil, {}
+  shared, sharedGrants = nil, {}
   rev = -1
   nextHelloAt = 0
   helloSentAt = nil
@@ -234,6 +400,15 @@ function coop.available()
 end
 
 function coop.active() return welcomed == true end
+function coop.trafficConnection()
+  if welcomed and coop.available() and cfg.trafficSync == 1 and type(cfg.trafficToken) == 'string' then
+    return {token = cfg.trafficToken}
+  end
+end
+function coop.trafficSend(event, payload)
+  if not coop.trafficConnection() or (event ~= 'ceCoopTrafficJoin' and event ~= 'ceCoopTrafficFrame') then return false end
+  return send(event, payload)
+end
 
 function coop.setup(c, s, d)
   core, S, deps = c, s, d or {}
@@ -248,9 +423,12 @@ function coop.reset()
   welcomed, refused, refusedReason = false, false, nil
   wantHello = false
   board, convoys, online, cfg = {}, {}, {}, {}
+  marketListings, marketTransactions, lastMarketResult, marketTransfer, marketRecoverySent = {}, {}, nil, nil, {}
   rev = -1
   pendingBoardId, pendingAt = nil, nil
   pendingConvoyId, pendingConvoyAt = nil, nil
+  pendingSharedBoardId, pendingSharedJobId = nil, nil
+  shared, sharedGrants = nil, {}
   notice, noticeAt = nil, nil
   nextHelloAt, helloSentAt = 0, nil
   nextPublishAt = 0
@@ -274,6 +452,10 @@ function coop.tick(dt)
     end
     if pendingConvoyId ~= nil and (clock - (pendingConvoyAt or 0)) > 10 then
       pendingConvoyId, pendingConvoyAt = nil, nil
+      notice, noticeAt = 'No answer from server.', clock
+    end
+    if (pendingSharedBoardId ~= nil or pendingSharedJobId ~= nil) and clock - (pendingSharedAt or 0) > 10 then
+      pendingSharedBoardId, pendingSharedJobId, pendingSharedAt = nil, nil, nil
       notice, noticeAt = 'No answer from server.', clock
     end
     return
@@ -321,6 +503,56 @@ function coop.take(boardId)
   return true
 end
 
+function coop.takeShared(boardId)
+  if not welcomed or pendingSharedBoardId ~= nil or pendingSharedJobId ~= nil
+    or pendingBoardId ~= nil or pendingConvoyId ~= nil then return false end
+  local id = tostring(boardId or '')
+  if id == '' then return false end
+  pendingSharedBoardId, pendingSharedAt = id, clock
+  if not send('ceCoopSharedJoin', { boardId = id }) then
+    pendingSharedBoardId, pendingSharedAt = nil, nil
+    return false
+  end
+  return true
+end
+
+function coop.joinSharedJob(jobId)
+  if not welcomed or (S and S.job) or pendingSharedBoardId ~= nil or pendingSharedJobId ~= nil
+    or pendingBoardId ~= nil or pendingConvoyId ~= nil then return false end
+  local id = tostring(jobId or '')
+  if id == '' then return false end
+  pendingSharedJobId, pendingSharedAt = id, clock
+  if not send('ceCoopSharedJoin', { jobId = id }) then
+    pendingSharedJobId, pendingSharedAt = nil, nil
+    return false
+  end
+  return true
+end
+
+function coop.sharedTransition(jobId, action, totalPay)
+  if not welcomed or type(shared) ~= 'table' or tostring(shared.jobId) ~= tostring(jobId or '') then return false end
+  return send('ceCoopSharedTransition', {
+    jobId = shared.jobId, expectedRev = shared.rev, action = action, totalPay = totalPay,
+  })
+end
+
+function coop.sharedJob() return shared end
+
+function coop.pendingSharedGrants()
+  local out = {}
+  for _, grant in pairs(sharedGrants) do out[#out + 1] = grant end
+  table.sort(out, function(a, b) return a.grantId < b.grantId end)
+  return out
+end
+
+function coop.ackSharedGrant(grantId)
+  local id = tostring(grantId or '')
+  if not welcomed or not sharedGrants[id] then return false end
+  if not send('ceCoopSharedGrantAck', { grantId = id }) then return false end
+  sharedGrants[id] = nil
+  return true
+end
+
 function coop.joinConvoy(convoyId)
   if not welcomed or pendingBoardId ~= nil or pendingConvoyId ~= nil then return false end
   if S and S.job then
@@ -342,7 +574,13 @@ function coop.onJobEnded(job, outcome)
   if not welcomed or type(job) ~= 'table' then return end
   local c = job.coop
   if type(c) ~= 'table' then return end
-  if c.boardId ~= nil then
+  if c.sharedJobId ~= nil then
+    local id = tostring(c.sharedJobId)
+    local key = 's:' .. id .. ':' .. tostring(outcome)
+    if closed[key] then return end
+    closed[key] = true
+    coop.sharedTransition(id, outcome, c.totalPay)
+  elseif c.boardId ~= nil then
     local id = tostring(c.boardId)
     local key = 'b:' .. id
     if closed[key] then return end
@@ -406,8 +644,114 @@ function coop.phoneState()
   if notice ~= nil and noticeAt ~= nil and (clock - noticeAt) > 6 then
     notice, noticeAt = nil, nil
   end
+  local sharedPhone
+  if type(shared) == 'table' then
+    local stageLabels = {
+      accepted = 'Accepted', at_pickup = 'At pickup', loaded = 'Loaded',
+      at_delivery = 'At delivery', terminal = 'Finished',
+    }
+    local nextActions = {
+      accepted = 'Travel to pickup',
+      at_pickup = 'Load the cargo',
+      loaded = 'Travel to delivery',
+      at_delivery = 'Complete delivery',
+    }
+    local crew = {}
+    for _, member in ipairs(type(shared.members) == 'table' and shared.members or {}) do
+      if type(member) == 'table' then
+        crew[#crew + 1] = {
+          key = tostring(member.key or member.name or #crew + 1),
+          name = tostring(member.name or 'Player'),
+          role = tostring(member.role or 'crew'),
+          status = tostring(member.status or 'unknown'),
+          mine = member.mine == true,
+        }
+      end
+    end
+    sharedPhone = {
+      jobId = tostring(shared.jobId or ''),
+      title = tostring(shared.summary and shared.summary.title or 'Shared job'),
+      stage = tostring(shared.stage or ''),
+      stageLabel = stageLabels[shared.stage] or (shared.status == 'terminal' and 'Finished' or 'In progress'),
+      rev = tonumber(shared.rev) or 0,
+      crew = crew,
+      nextAction = nextActions[shared.stage] or (shared.status == 'terminal' and 'Job finished' or 'Continue the job'),
+      localRole = tostring(shared.role or 'crew'),
+      status = tostring(shared.status or 'active'),
+      outcome = shared.outcome and tostring(shared.outcome) or nil,
+    }
+  end
   return { status = status, notice = notice, online = names, offers = offers, convoys = outConvoys,
-    pending = pendingBoardId ~= nil, pendingConvoy = pendingConvoyId ~= nil, serverId = serverId }
+    sharedJob = sharedPhone, sharedGrants = coop.pendingSharedGrants(),
+    pending = pendingBoardId ~= nil, pendingConvoy = pendingConvoyId ~= nil,
+    pendingShared = pendingSharedBoardId ~= nil or pendingSharedJobId ~= nil,
+    market = coop.marketState(), serverId = serverId }
+end
+
+function coop.marketState()
+  local listings = P.sanitize(marketListings)
+  for _, listing in ipairs(listings) do
+    if core and core.G and type(core.G.carInfo) == 'function' then
+      local ok, info = pcall(core.G.carInfo, listing.summary.model, '')
+      if ok and type(info) == 'table' and type(info.preview) == 'string' then
+        listing.info = { preview = info.preview }
+      end
+    end
+  end
+  return { listings = listings, transactions = P.sanitize(marketTransactions),
+    result = P.sanitize(lastMarketResult), transfer = P.sanitize(marketTransfer) }
+end
+
+function coop.publishMarket(fleetId, price)
+  if not welcomed or not core or type(core.coopMarketExportCar) ~= 'function' then return false end
+  local ok, car = pcall(core.coopMarketExportCar, fleetId)
+  if not ok or type(car) ~= 'table' then return false end
+  local summary = P.marketListing({ model = car.model, name = car.name, price = price, km = car.km,
+    condition = car.condition, specs = car.specs, defects = car.defects })
+  return summary ~= nil and send('ceCoopMarketPublish', summary) or false
+end
+
+function coop.withdrawMarket(listingId)
+  local id = tostring(listingId or '')
+  if not welcomed or id == '' then return false end
+  return send('ceCoopMarketWithdraw', { listingId = id })
+end
+
+function coop.reserveMarket(listingId, listingRev, txId)
+  local id, tx = tostring(listingId or ''), tostring(txId or '')
+  if not welcomed or id == '' or type(listingRev) ~= 'number' or tx == '' or #tx > 80
+    or not tx:match('^[%w:_%-]+$') then return false end
+  for _, listing in ipairs(marketListings) do
+    if listing.listingId == id and listing.rev == listingRev and listing.state == 'open' then
+      return send('ceCoopMarketReserve', { listingId = id, listingRev = listingRev, txId = tx })
+    end
+  end
+  return false
+end
+
+function coop.confirmMarketSeller(txId, listingRev, fleetId)
+  local tx = tostring(txId or '')
+  if not welcomed or tx == '' or #tx > 80 or not tx:match('^[%w:_%-]+$')
+    or type(core) ~= 'table' or type(core.coopMarketExportCar) ~= 'function' then return false end
+  local ok, car = pcall(core.coopMarketExportCar, fleetId, tx)
+  if not ok or type(car) ~= 'table' then return false end
+  local transfer = {}
+  for _, key in ipairs({ 'model', 'key', 'name', 'kind', 'km', 'condition', 'paid', 'config', 'parts', 'faults' }) do
+    if car[key] ~= nil then transfer[key] = P.sanitize(car[key]) end
+  end
+  return send('ceCoopMarketSellerConfirm', { txId = tx, listingRev = listingRev, car = transfer })
+end
+
+function coop.commitMarket(txId)
+  local tx = tostring(txId or '')
+  if not welcomed or tx == '' or #tx > 80 or not tx:match('^[%w:_%-]+$') then return false end
+  return send('ceCoopMarketCommit', { txId = tx })
+end
+
+function coop.abortMarket(txId)
+  local tx = tostring(txId or '')
+  if not welcomed or tx == '' or #tx > 80 or not tx:match('^[%w:_%-]+$') then return false end
+  return send('ceCoopMarketAbort', { txId = tx })
 end
 
 return coop

@@ -32,6 +32,13 @@ assert(cj ~= truck and cj.haul ~= truck.haul) -- deep copy
 local noId = { from = { n = 'A', g = { 1, 2 } }, to = { n = 'B', g = { 3, 4 } }, pay = 1 }
 assert(P.claimJob(12, noId).id == 'coop:coop:12' and P.claimJob(12, noId).coop.boardId == '12')
 -- sanitize drops cycles and non-json values
+local sharedSource = { job = truck, stage = 'loaded', rev = 4,
+  members = { { key = 'bob', name = 'Bob', role = 'crew', status = 'joined' } } }
+local sharedCopy = P.sharedJobCopy('shared-1', sharedSource, 'bob')
+assert(sharedCopy and sharedCopy.id == 'shared:shared-1' and sharedCopy.coop.sharedJobId == 'shared-1')
+assert(sharedCopy.coop.role == 'crew' and sharedCopy.coop.stage == 'loaded' and sharedCopy.coop.rev == 4)
+assert(sharedCopy.paymentId == nil and sharedCopy.startedAt == nil and sharedSource.job.coop == nil)
+assert(P.sharedJobCopy('shared-1', {}, 'bob') == nil)
 local a = { 1, 2, fn = function() end }; a.self = a
 local s = P.sanitize(a)
 assert(s[1] == 1 and s[2] == 2 and s.fn == nil and s.self == nil)
@@ -59,8 +66,27 @@ _G.RemoveEventHandler = function() end
 package.loaded['cargoEarth/coop'] = nil   -- earlier suite tests may have loaded core and its coop instance
 local coop = require('cargoEarth/coop')
 local generated, taken, takeOk = 0, {}, true
+local appliedGrants = {}
+local importedMarket = {}
+local marketSettlements = {}
 local fakeCore = { generate = function() generated = generated + 1 end,
-  takeJob = function(j) taken[#taken + 1] = j; return takeOk end }
+  coopMarketExportCar = function(id, txId)
+    if id == nil then assert(txId == 'market_tx_recover') else assert(id == 'garage-7') end
+    return { model = 'pigeon', name = 'Pigeon',
+    km = 12, condition = 0.9, config = { private = true }, fleetId = id } end,
+  coopMarketImportCar = function(car, txId)
+    importedMarket[txId] = (importedMarket[txId] or 0) + 1
+    return true, { txId = txId, fleetId = 'imported-1', status = 'imported' }
+  end,
+  coopMarketSettle = function(txId, role, amount)
+    marketSettlements[#marketSettlements + 1] = { txId = txId, role = role, amount = amount }
+    return true
+  end,
+  takeJob = function(j) taken[#taken + 1] = j; return takeOk end,
+  applySharedGrant = function(grant)
+    appliedGrants[#appliedGrants + 1] = grant
+    return true
+  end }
 local fakeS = { mode = 'courier', job = nil, orders = { { job = {} } },
   offers = { { id = 'a', cargoName = 'Pie', from = { n = 'R', g = { 50, 14 } }, to = { n = 'C', g = { 50.1, 14.1 } }, km = 1, pay = 90 } } }
 coop.setup(fakeCore, fakeS, { inOwnCar = function() return true end })
@@ -70,12 +96,95 @@ assert(coop.phoneState() ~= nil and coop.phoneState().status == 'unavailable')
 assert(#sent == 0)
 coop.onWorldReady()
 coop.tick(1)
-assert(#sent == 1 and sent[1].name == 'ceCoopHello' and sent[1].data.proto == 1 and sent[1].data.addon == '0.15.0-coop.2')
+assert(#sent == 1 and sent[1].name == 'ceCoopHello' and sent[1].data.proto == 1 and sent[1].data.addon == '0.15.0-coop.3')
 coop.tick(2)
 assert(#sent == 1)
 -- welcome
 handlers['ceCoopWelcome']({ proto = 1, serverId = 's1', playerKey = 'kA', rev = 3, board = {}, online = { { key = 'kA', name = 'Alice' } }, config = {} })
 assert(coop.active() == true and coop.phoneState().status == 'active')
+assert(coop.trafficConnection() == nil and not coop.trafficSend('ceCoopTrafficJoin', {enabled = true}),
+  'an older server cannot silently start independent multiplayer traffic')
+handlers.ceCoopWelcome({proto = 1, serverId = 's1', playerKey = 'kA', rev = 3,
+  config = {trafficSync = 1, trafficToken = 'traffic-session'}})
+assert(coop.trafficConnection().token == 'traffic-session')
+assert(coop.trafficSend('ceCoopTrafficJoin', {enabled = true}))
+assert(sent[#sent].name == 'ceCoopTrafficJoin' and sent[#sent].data.enabled)
+assert(not coop.trafficSend('arbitraryEvent', {}))
+local receivedTraffic = {}
+fakeCore.environment = {receiveTraffic = function(event, m) receivedTraffic[#receivedTraffic + 1] = {event, m} end}
+handlers.ceCoopTrafficRole(jsonEncode({token = 'traffic-session', epoch = 1, leader = true}))
+handlers.ceCoopTrafficFrame(jsonEncode({token = 'traffic-session', epoch = 1, seq = 1, cars = {}}))
+handlers.ceCoopTrafficFrame(string.rep('x', 98305))
+assert(#receivedTraffic == 2 and receivedTraffic[1][1] == 'ceCoopTrafficRole'
+  and receivedTraffic[2][1] == 'ceCoopTrafficFrame', 'bounded BeamMP events reach the environment session')
+fakeCore.environment = nil
+handlers['ceCoopMarketState']({ listings = { { listingId = 'ml1', ownerKey = 'kB', ownerName = 'Bob', rev = 1,
+  state = 'open', expiresAt = 1200, summary = { model = 'pigeon', name = 'Pigeon', price = 1200, km = 12, condition = 0.9 } } },
+  transactions = {} })
+assert(coop.marketState().listings[1].listingId == 'ml1')
+assert(coop.phoneState().market.listings[1].listingId == 'ml1',
+  'the phone snapshot includes synchronized Marketplace listings')
+fakeCore.G = { carInfo = function(model, key)
+  assert(model == 'pigeon' and key == '', 'co-op photos resolve the installed model, not remote image paths')
+  return { preview = '/vehicles/pigeon/default.jpg' }
+end }
+local photoState = coop.marketState()
+assert(photoState.listings[1].info and photoState.listings[1].info.preview == '/vehicles/pigeon/default.jpg',
+  'co-op cards receive a locally resolved vehicle-selector photo')
+photoState.listings[1].info.preview = 'changed'
+assert(coop.marketState().listings[1].info.preview == '/vehicles/pigeon/default.jpg',
+  'phone decoration is independent of synchronized listing state')
+fakeCore.G.carInfo = function() return nil end
+assert(coop.marketState().listings[1].info == nil, 'missing local mods keep the silhouette')
+fakeCore.G.carInfo = function() error('catalog unavailable') end
+assert(coop.marketState().listings[1].info == nil, 'catalog errors do not break Marketplace state')
+fakeCore.G = nil
+handlers['ceCoopMarketState']({ listings = { { listingId = 'ml1', ownerKey = 'kB', ownerName = 'Bob', rev = 1,
+  state = 'open', expiresAt = 1200, summary = { model = 'pigeon', name = 'Pigeon', price = 1200, km = 12, condition = 0.9 } } },
+  transactions = {
+  { txId = 'market_tx_1', listingId = 'ml1', status = 'committed', buyer = true, seller = false, amount = 1200 },
+} })
+assert(marketSettlements[1] and marketSettlements[1].role == 'buyer' and marketSettlements[1].amount == 1200)
+assert(sent[#sent].name == 'ceCoopMarketReceiptAck' and sent[#sent].data.txId == 'market_tx_1')
+handlers['ceCoopMarketResult']({ action = 'publish', result = { listingId = 'ml1' }, err = nil })
+assert(coop.marketState().result.action == 'publish' and coop.marketState().result.result.listingId == 'ml1')
+handlers['ceCoopMarketTransfer']({ txId = 'market_tx_in', car = { model = 'pigeon', physicalDamage = { secret = true } } })
+assert(importedMarket.market_tx_in == 1 and sent[#sent].name == 'ceCoopMarketCommit'
+  and coop.marketState().transfer.car.physicalDamage == nil, 'buyer imports sanitized transfer before commit')
+sent = {}
+assert(coop.publishMarket('garage-7', 1200) == true)
+assert(sent[1].name == 'ceCoopMarketPublish' and sent[1].data.model == 'pigeon')
+assert(sent[1].data.price == 1200 and sent[1].data.config == nil and sent[1].data.fleetId == nil)
+assert(coop.withdrawMarket('ml-owned') == true and sent[2].name == 'ceCoopMarketWithdraw')
+assert(coop.reserveMarket('ml1', 1, 'market_tx_1') == true)
+assert(sent[3].name == 'ceCoopMarketReserve' and sent[3].data.txId == 'market_tx_1')
+assert(coop.confirmMarketSeller('market_tx_1', 1, 'garage-7') == true)
+assert(sent[4].name == 'ceCoopMarketSellerConfirm' and sent[4].data.car.model == 'pigeon')
+assert(sent[4].data.car.config and sent[4].data.car.fleetId == nil,
+  'confirm payload config=' .. tostring(sent[4].data.car.config) .. ', fleet=' .. tostring(sent[4].data.car.fleetId))
+assert(coop.confirmMarketSeller('market_tx_recover', 1) == true
+  and sent[#sent].name == 'ceCoopMarketSellerConfirm'
+  and sent[#sent].data.car.fleetId == nil, 'seller can retransmit a saved transfer after reconnect')
+sent = {}
+handlers['ceCoopMarketState']({ listings = { { listingId = 'ml-recover', ownerKey = 'kA', ownerName = 'Alice',
+  rev = 1, state = 'reserved', expiresAt = 1200, summary = { model = 'pigeon', name = 'Pigeon',
+    price = 1200, km = 12, condition = 0.9 } } },
+  transactions = { { txId = 'market_tx_recover', listingId = 'ml-recover', status = 'confirmed',
+    buyer = false, seller = true, amount = 1200 } } })
+assert(coop.marketState().listings[1] and coop.marketState().transactions[1],
+  'recovery snapshot was rejected by the client sanitizer')
+assert(sent[#sent].name == 'ceCoopMarketSellerConfirm' and sent[#sent].data.txId == 'market_tx_recover',
+  'confirmed seller transaction resumes after welcome snapshot')
+assert(coop.commitMarket('market_tx_1') == true and sent[2].name == 'ceCoopMarketCommit')
+assert(coop.abortMarket('market_tx_1') == true and sent[3].name == 'ceCoopMarketAbort')
+local grant = { jobId = 'sj1', grantId = 'sj1:pay:kA', amount = 51, title = 'Parcel' }
+handlers['ceCoopSharedGrant'](grant)
+assert(#appliedGrants == 1 and appliedGrants[1].grantId == grant.grantId and appliedGrants[1].amount == 51,
+  'shared grant must be applied to this career before acknowledging')
+assert(sent[#sent] and sent[#sent].name == 'ceCoopSharedGrantAck'
+  and sent[#sent].data.grantId == grant.grantId, 'successful wallet application is acknowledged')
+handlers['ceCoopSharedGrant'](grant)
+assert(#appliedGrants == 1, 'replayed grant must not be applied twice')
 -- publish
 coop.phoneTick()
 assert(generated == 1 and sent[#sent].name == 'ceCoopBoardPublish' and sent[#sent].data.offers[1].kind == 'courier')
@@ -144,7 +253,22 @@ print('coop-client task7 ok')
 _G.TriggerServerEvent = nil
 _G.AddEventHandler = nil
 local core = require('cargoEarth/core')
-assert(core.VERSION == '0.15.0-coop.2')
+assert(core.VERSION == '0.15.0-coop.3')
 assert(type(core.takeJob) == 'function')
 pcall(core.onUpdate, 0.016, 0.016)
 print('coop-client task8 ok')
+
+-- Marketplace listings expose only bounded public summary fields.
+do
+  local listing, err = P.marketListing({
+    model = 'pigeon', name = 'Blue Pigeon', price = 12000, km = 1450, condition = 0.82,
+    specs = { powerKw = 45, weightKg = 760 }, defects = 'Worn tires',
+    config = { private = true }, fleetId = 'local-only', damageFile = 'local.json',
+  })
+  assert(listing and not err and listing.model == 'pigeon' and listing.price == 12000)
+  assert(listing.specs.powerKw == 45 and listing.defects == 'Worn tires')
+  assert(listing.config == nil and listing.fleetId == nil and listing.damageFile == nil)
+  assert(P.marketListing({ model = 'pigeon', name = 'Pigeon', price = -1 }) == nil)
+  assert(P.marketListing({ model = 'pigeon', name = string.rep('x', 300), price = 1 }) == nil)
+end
+print('coop-client marketplace listing validation ok')

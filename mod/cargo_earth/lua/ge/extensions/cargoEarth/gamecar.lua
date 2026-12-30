@@ -275,10 +275,17 @@ function M.carInfo(model, key)
       if not c then for _, x in pairs(md.configs or {}) do if type(x) == 'table' and x.key == key then c = x break end end end
       c = type(c) == 'table' and c or {}
       local m = type(md.model) == 'table' and md.model or {}
+      local default = type(md.configs) == 'table' and md.configs[m.default_pc] or nil
+      if m.default_pc and type(default) ~= 'table' then
+        for _, x in pairs(md.configs or {}) do
+          if type(x) == 'table' and x.key == m.default_pc then default = x break end
+        end
+      end
       local agg = type(c.aggregates) == 'table' and c.aggregates or {}
       local years = type(c.Years) == 'table' and c.Years or type(agg.Years) == 'table' and agg.Years or type(m.Years) == 'table' and m.Years or nil
       local pic   -- the game answers '/ui/images/appDefault.png' when a config has no picture: try the model's
-      for _, p in ipairs({ c.preview or false, m.preview or false, md.preview or false }) do
+      for _, p in ipairs({ c.preview or false, m.preview or false, md.preview or false,
+        type(default) == 'table' and default.preview or false }) do
         if type(p) == 'string' and p ~= '' and not p:find('appDefault', 1, true) then pic = p break end
       end
       out = {

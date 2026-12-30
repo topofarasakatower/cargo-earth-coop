@@ -2,6 +2,38 @@
 local towRules = require('cargoEarth/tow')
 local P = {}
 
+local function finite(n)
+  return type(n) == 'number' and n == n and n ~= math.huge and n ~= -math.huge
+end
+
+-- Marketplace summaries intentionally exclude local garage, damage, ownership and career fields.
+function P.marketListing(v)
+  if type(v) ~= 'table' or type(v.model) ~= 'string' or #v.model < 1 or #v.model > 80
+    or type(v.name) ~= 'string' or #v.name < 1 or #v.name > 120
+    or not finite(v.price) or v.price < 1 or v.price > 1000000000
+    or not finite(v.km) or v.km < 0 or v.km > 10000000
+    or not finite(v.condition) or v.condition < 0 or v.condition > 1 then return nil, 'bad_listing' end
+  local out = { model = v.model, name = v.name, price = math.floor(v.price),
+    km = math.floor(v.km), condition = v.condition }
+  if type(v.specs) == 'table' then
+    out.specs = {}
+    local allowed = { power = true, powerKw = true, weightKg = true, torqueNm = true,
+      topSpeedKph = true, seats = true, drivetrain = true, year = true }
+    for k, x in pairs(v.specs) do
+      if allowed[k] and (type(x) == 'string' and #x <= 80 or finite(x)) then out.specs[k] = x end
+    end
+  end
+  if type(v.defects) == 'string' and #v.defects <= 240 then out.defects = v.defects
+  elseif type(v.defects) == 'table' then
+    out.defects = {}
+    for i, x in ipairs(v.defects) do
+      if i > 8 then break end
+      if type(x) == 'string' and #x <= 80 then out.defects[#out.defects + 1] = x end
+    end
+  end
+  return out
+end
+
 -- Deep copy containing only plain JSON-safe data: tables with string/number keys and
 -- boolean/number/string leaves. Functions, userdata, threads, cycles and other keys are dropped.
 function P.sanitize(v, seen)
@@ -114,6 +146,26 @@ function P.joinJob(convoyId, job)
   copy.coop = { convoyId = tostring(convoyId) }
   copy.paymentId = nil
   copy.startedAt = nil
+  return copy
+end
+
+-- Builds this member's local Cargo Earth projection from the server's one canonical shared job.
+function P.sharedJobCopy(jobId, snapshot, memberKey)
+  if jobId == nil or type(snapshot) ~= 'table' or type(snapshot.job) ~= 'table'
+    or type(snapshot.members) ~= 'table' or type(snapshot.stage) ~= 'string'
+    or type(snapshot.rev) ~= 'number' then return nil end
+  local member
+  for _, candidate in ipairs(snapshot.members) do
+    if type(candidate) == 'table' and candidate.key == memberKey then member = candidate; break end
+  end
+  if not member or (member.status ~= 'joined' and member.status ~= 'offline') then return nil end
+  local copy = P.sanitize(snapshot.job)
+  if not copy or not validPoint(copy.from) or not validPoint(copy.to) then return nil end
+  local id = tostring(jobId)
+  copy.id = 'shared:' .. id
+  copy.paymentId, copy.startedAt = nil, nil
+  copy.coop = { sharedJobId = id, role = tostring(member.role or 'crew'),
+    stage = snapshot.stage, rev = snapshot.rev }
   return copy
 end
 

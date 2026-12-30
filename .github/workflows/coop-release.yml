@@ -1,6 +1,6 @@
 name: Co-op release
 
-# Push a co-op version tag (v0.15.0-coop.2, ...) to build and publish ONE host bundle zip (everything inside).
+# Push a co-op version tag (v0.15.0-coop.3, ...) to build and publish ONE host bundle zip (everything inside).
 on:
   push:
     tags: ['v*']
@@ -22,7 +22,8 @@ jobs:
           python-version: '3.12'
       - name: Tests
         run: |
-          npm install --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=high
           npm test
           python -m unittest tests.test_coop_updater
       - name: Build bundle
@@ -30,6 +31,7 @@ jobs:
       - name: Publish GitHub release (one zip, everything inside)
         uses: softprops/action-gh-release@v2
         with:
+          prerelease: true
           body_path: .github/coop-release-notes.md
           files: |
             dist/CargoEarthCoop-*.zip

@@ -39,6 +39,188 @@ require('./phone-layout.cjs')(directive)
 const ons = {}
 const scope = {$evalAsync: fn => { digests++; fn() }, $watch: (name, fn) => { watches[name] = fn }, $on: (name, fn) => { if (name === '$destroy') destroy.push(fn); else ons[name] = fn }}
 directive.link(scope)
+assert.equal(scope.phoneApps.length, 14, 'Progress joins all existing launcher apps')
+assert(directive.template.includes('One shared zone around the source player'), 'traffic scope is explicit')
+assert(directive.template.includes('Waiting for traffic server'), 'unsupported servers do not imply private simulation')
+assert.equal(new Set(scope.phoneApps.map(app => app.icon)).size, scope.phoneApps.length,
+  'each app has its own recognizable logo rather than repeated initials')
+for (const app of scope.phoneApps) {
+  assert.match(app.icon, /^M[\d .,-]+/, app.id + ' uses a local vector logo')
+  assert.match(app.color, /^#[0-9a-f]{6}$/i, app.id + ' has its own accent')
+}
+assert(!directive.template.includes('>{{ app.icon }}</'), 'launcher does not render text initials as logos')
+assert(directive.template.includes('ng-attr-d="{{ app.icon }}"'), 'launcher renders crisp vector logos')
+assert(directive.template.includes('ng-attr-d="{{ currentApp.icon }}"'), 'app screens repeat their launcher identity')
+assert(directive.template.includes('aria-label="Quick apps"'), 'icon dock retains accessible navigation')
+assert(directive.template.includes('prefers-reduced-motion: reduce'), 'launcher motion respects the system preference')
+assert.equal(scope.launcher, true, 'floating phone starts on its app home screen')
+assert.equal(typeof scope.openApp, 'function', 'app launcher provides working navigation')
+scope.openApp('navigation')
+assert.equal(scope.tab, 'map')
+assert.equal(scope.launcher, false)
+assert.equal(scope.currentApp.id, 'navigation', 'opened app owns the active phone screen')
+assert(directive.template.includes('ng-if="currentApp"'), 'separate apps have an identifiable app header')
+scope.showApps()
+assert.equal(scope.launcher, true)
+assert.equal(scope.currentApp, null, 'home clears the active app')
+const beforeProgressApp = commands.length
+scope.openApp('progress')
+assert.equal(scope.panel, 'career', 'Progress reuses the local career panel')
+assert.equal(scope.careerView, 'progress')
+assert.equal(scope.currentApp.id, 'progress')
+assert.equal(scope.phonePanel(), true, 'Progress stays inside the phone')
+assert(commands.slice(beforeProgressApp).some(c => c.includes('cargoEarth_core.careerState')), 'Progress reads existing personal progress')
+assert(!commands.slice(beforeProgressApp).some(c => /openMenu|phoneAction|takeJob|newCareer|economy/.test(c)),
+  'viewing progress does not open a desktop menu or mutate career/work')
+scope.menuOnly = true
+assert.equal(scope.phonePanel(), false, 'desktop Progress retains its existing layout')
+scope.menuOnly = false
+scope.showApps()
+assert.equal(scope.panel, null)
+assert.equal(scope.launcher, true)
+assert.equal(scope.currentApp, null)
+answer = {snow: 'off', traffic: false, ghosts: 0, snowAvailable: false, trafficAvailable: false}
+scope.openApp('settings')
+const beforeEnvironment = commands.length
+scope.openPanel('environment', undefined, true)
+assert.equal(scope.panel, 'environment')
+assert(scope.phonePanel(), 'Environment remains within Settings on the phone')
+assert.equal(scope.panelTitle(), 'Environment')
+assert(commands.slice(beforeEnvironment).some(c => c.includes('cargoEarth_core.environmentState')))
+assert(!commands.slice(beforeEnvironment).some(c => c.includes('openMenu')))
+answer = {...answer, snow: 'light'}
+scope.environmentDo('snow', 'light')
+assert(commands.at(-1).includes('pcall(cargoEarth_core.environmentDo, "snow", "light")'))
+assert.equal(scope.env.snow, 'light')
+answer = {...answer, _phoneError: 'Optional adapter unavailable'}
+scope.environmentDo('traffic', true)
+assert(scope.pageErrors.env.includes('Optional adapter unavailable'), 'failed environment command is visible')
+scope.openPanel('settings', undefined, true)
+scope.showApps()
+answer = {screen: 'offline'}
+scope.openApp('bank')
+  assert.equal(scope.panel, 'career')
+  assert.equal(scope.careerView, 'money')
+  assert.equal(scope.currentApp.id, 'bank')
+  assert.equal(scope.phonePanel(), true, 'Bank opens inside its own phone screen')
+  scope.showApps()
+  assert.equal(scope.panel, null)
+  for (const id of ['garage', 'companies', 'settings']) {
+    scope.openApp(id)
+    assert.equal(scope.currentApp.id, id)
+    assert.equal(scope.phonePanel(), true, id + ' is a phone app, not the desktop menu')
+    scope.menuOnly = true
+    assert.equal(scope.phonePanel(), false, 'standalone ' + id + ' menu keeps desktop sizing')
+    scope.menuOnly = false
+    scope.showApps()
+  }
+  scope.openApp('marketplace')
+  assert.equal(scope.marketplaceView, 'used', 'Marketplace starts at used listings')
+  assert(directive.template.includes('ng-if="currentApp.id === \'marketplace\' &&'), 'Marketplace has app-owned navigation')
+  scope.openMarketplaceView('new')
+  assert.equal(scope.marketplaceView, 'new')
+  assert.equal(scope.gview, 'new', 'new-car app view uses the real dealer data')
+   scope.openMarketplaceView('used')
+   assert.equal(scope.gview, 'cars', 'used listings stay on the existing real used-car market')
+   scope.openMarketplaceView('trailers')
+   assert.equal(scope.gview, 'trailers', 'trailer listings stay on the existing local trailer market')
+   const beforeCoopMarket = scope.gview
+    scope.s = {coop: {status: 'active', market: {listings: [{listingId: 'm1', rev: 2, expiresAt: 4102444800, ownerName: 'Ada',
+     state: 'open', summary: {name: 'Pigeon', model: 'pigeon', price: 1200, km: 12, condition: 0.9,
+       specs: {powerKw: 45}, defects: ['Worn tire']}}]}}}
+   scope.openMarketplaceView('coop')
+    assert.equal(scope.marketplaceView, 'coop', 'co-op listings have their own Marketplace view')
+    assert.equal(scope.gview, beforeCoopMarket, 'co-op listings do not switch or replace the local market')
+    for (const localView of ['cars', 'new', 'trailers']) {
+      assert(directive.template.includes('gview === \'' + localView + '\' && marketplaceView !== \'coop\''),
+        'co-op view hides the local ' + localView + ' market without changing it')
+    }
+   assert(directive.template.includes('s.coop.market.listings'), 'co-op listings use the synchronized co-op snapshot')
+   assert(directive.template.includes('ng-if="l.info.preview" ng-style="carPic(l)"'),
+     'co-op cards show the locally resolved vehicle-selector photo')
+   assert(directive.template.includes('.cep-market-post .cep-thumb i{background-size:contain}'),
+     'Marketplace photos keep the full vehicle visible without cropping')
+   assert(directive.template.lastIndexOf('.cep-market-photo i{background-size:contain}') >
+     directive.template.indexOf('.cep-thumb i{position:absolute'),
+     'photo-fit rules override the shared thumbnail background shorthand')
+   assert(directive.template.indexOf('.cep-market-photo{width:100%') >
+     directive.template.indexOf('.cep-thumb{position:relative'),
+     'co-op photos fill the card instead of reverting to the shared small thumbnail')
+   const selectorPhoto = {info: {preview: '/vehicles/modcar/sport.png'}}
+   assert.equal(scope.carPic(selectorPhoto)['background-image'], 'url("/vehicles/modcar/sport.png")',
+     'installed mod preview paths reach the card unchanged')
+   for (const field of ['ownerName', 'summary.name', 'summary.price', 'summary.km',
+     'summary.condition', 'summary.specs', 'summary.defects']) {
+     assert(directive.template.includes('l.' + field), 'co-op listing displays ' + field)
+   }
+   assert(directive.template.includes('l.state !== \'open\''), 'non-open listings have disabled purchase controls')
+   assert(directive.template.includes('l.pending'), 'pending transaction state is visible and disables repeat actions')
+   assert(directive.template.includes('expiresAt'), 'expired listings are visible as expired, not purchasable')
+   const beforeReserve = commands.length
+   scope.reserveMarketListing(scope.s.coop.market.listings[0])
+   assert(commands.slice(beforeReserve).some(c => c.includes('coopMarketReserve') && c.includes('listingRev') &&
+     !c.includes('money') && !c.includes('career')), 'purchase sends only listing and transaction identifiers')
+   scope.showApps()
+  scope.s = {screen: 'waiting', mode: 'courier', canSwitch: true, bus: {kind: 'lines'}}
+  scope.openApp('bus')
+  assert.equal(scope.currentApp.id, 'bus')
+  assert.equal(scope.busAppView, 'routes', 'Bus opens its own routes view')
+  assert(directive.template.includes('aria-label="Bus app navigation"'), 'Bus has app-specific navigation')
+  const beforeCoachView = commands.length
+  scope.setBusAppView('coaches')
+  assert.equal(scope.busAppView, 'coaches')
+  assert(commands.slice(beforeCoachView).some(c => c.includes('"busKind"') && c.includes('"coach"')),
+    'Coaches uses the existing real coach route search')
+  scope.setBusAppView('routes')
+  assert(commands.slice(beforeCoachView).some(c => c.includes('"busKind"') && c.includes('"lines"')),
+    'City routes uses the existing real bus line search')
+  scope.showApps()
+  scope.s = {screen: 'waiting', mode: 'courier', canSwitch: true}
+  scope.openApp('trucking')
+  assert.equal(scope.currentApp.id, 'trucking')
+  assert.equal(scope.truckingAppView, 'nearby', 'Trucking opens nearby freight work')
+  assert(directive.template.includes('aria-label="Trucking app navigation"'), 'Trucking has app-specific navigation')
+  scope.setTruckingAppView('company')
+  assert.equal(scope.truckingAppView, 'company')
+  assert.equal(scope.panel, 'companies', 'company work uses the real company contracts panel')
+  scope.setTruckingAppView('nearby')
+  assert.equal(scope.panel, null, 'nearby work returns to the freight app')
+  assert.equal(scope.tab, 'orders')
+  scope.showApps()
+  scope.s = {screen: 'waiting', mode: 'courier', canSwitch: true}
+const beforeTuningApp = commands.length
+scope.openApp('tuning')
+assert.equal(scope.currentApp.id, 'tuning', 'Tuning is a distinct phone app')
+assert.equal(scope.panel, 'garage', 'Tuning stays inside the Cargo Earth garage panel')
+assert.equal(scope.gview, 'tuning', 'Tuning opens its own phone screen')
+assert(commands.slice(beforeTuningApp).some(c => c.includes('phoneParts')), 'Tuning starts the phone-owned parts preview')
+assert(!commands.slice(beforeTuningApp).some(c => c.includes('openParts')), 'Tuning does not open BeamNG Vehicle Config')
+assert(directive.template.includes('aria-label="Phone tuning slots"'), 'Tuning has its own slot picker')
+assert(directive.template.includes('setPhonePart'), 'Tuning choices use the phone-owned parts action')
+assert(directive.template.includes('aria-label="Find compatible parts"'), 'large tuning catalogs are searchable')
+assert(directive.template.includes('aria-label="Tuning unavailable"'), 'failed or completed tuning sessions do not leave a blank app')
+assert(!directive.template.includes('gdo(\'previewParts\')'), 'preview controls cannot launch the native parts shop')
+assert(directive.template.includes('aria-label="Marketplace feed"'), 'Marketplace owns its listing feed')
+assert(directive.template.includes('class="cep-market-post"'), 'Marketplace uses photo-first listing cards')
+assert(directive.template.includes('aria-label="Listing filters"'), 'listing filters collapse so cars remain visible on a small phone')
+assert(directive.template.includes("'cem-phone': phonePanel()"), 'phone apps use a contained panel instead of the desktop menu')
+assert.equal(scope.phonePanel(), true, 'Tuning stays in the phone shell')
+scope.menuOnly = true
+assert.equal(scope.phonePanel(), false, 'standalone menu keeps its desktop layout')
+scope.menuOnly = false
+scope.showApps()
+scope.s = {screen: 'active', mode: 'courier', canSwitch: false}
+const beforeTaxiApp = commands.length
+scope.openApp('taxi')
+assert.equal(scope.tab, 'orders')
+assert(!commands.slice(beforeTaxiApp).some(c => c.includes('"mode"')), 'opening another work app cannot replace an active job')
+scope.showApps()
+const beforeUnknownApp = commands.length
+scope.openApp('unknown')
+assert.equal(scope.launcher, true)
+assert.equal(commands.length, beforeUnknownApp)
+scope.s = null
+scope.setTab('orders')
 assert(scope.busStatus({state: 'loading', progress: {queued: 2, loading: 2}}).includes('Queued'))
 assert(scope.busStatus({state: 'failed'}).includes('Search failed'))
 // any km from the game is rounded on the phone (a raw road length like 0.84466723609193 spilled out of the taxi offer)
@@ -944,6 +1126,16 @@ for (const text of [
   'No active convoys.',
   'c.members track by m.key',
 ]) assert(directive.template.includes(text), 'Template is missing co-op convoy piece: ' + text)
+
+// Shared work shows canonical stage, crew roles and the next milestone on the Work screen.
+for (const text of [
+  's.coop.sharedJob',
+  's.coop.sharedJob.title',
+  's.coop.sharedJob.stageLabel',
+  's.coop.sharedJob.nextAction',
+  's.coop.sharedJob.crew track by m.key',
+  's.coop.sharedJob.localRole',
+]) assert(directive.template.includes(text), 'Template is missing shared-job piece: ' + text)
 {
   hold = true
   const n = commands.length

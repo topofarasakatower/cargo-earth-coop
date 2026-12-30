@@ -66,7 +66,7 @@ module.exports = function auditPhoneLayout (directive) {
   for (const command of ['homeGps', 'companyGps']) {
     pinned(command, click => click === "pdo('" + command + "')")
   }
-  for (const command of ['repair', 'roadside', 'openParts']) {
+  for (const command of ['repair', 'roadside', 'phoneParts']) {
     pinned(command, click => click === "gdo('" + command + "')")
   }
   for (const action of ['openFleet()', 'openCars()', 'goHome()']) {
@@ -78,10 +78,32 @@ module.exports = function auditPhoneLayout (directive) {
     const found = nodes.filter(n => n.classes.has('cep-body') && (n.attrs['ng-if'] || '').includes("s.screen === '" + screen + "'"))
     assert.equal(found.length, 1, 'Work screen is missing or duplicated: ' + screen)
   }
-  for (const panel of ['garage', 'settings', 'home', 'companies', 'career']) {
+  for (const panel of ['garage', 'settings', 'home', 'companies', 'career', 'environment']) {
     assert(nodes.some(n => n.classes.has('cep-body') && (n.attrs['ng-if'] || '').includes("panel === '" + panel + "'")),
       'Missing menu section: ' + panel)
   }
+  const environmentBody = nodes.find(n => n.classes.has('cep-body') &&
+    (n.attrs['ng-if'] || '').includes("panel === 'environment'"))
+  for (const section of ['Snow precipitation', 'Local ghost traffic']) {
+    const node = nodes.find(n => n.name === 'section' && n.attrs['aria-label'] === section && n.ancestors.includes(environmentBody))
+    assert(node && scrollAncestor(node), section + ' stays reachable inside the Environment scroller')
+  }
+  const progressBody = nodes.find(n => n.classes.has('cep-body') &&
+    (n.attrs['ng-if'] || '').includes("careerView === 'progress'"))
+  const progressSections = nodes.filter(n => n.name === 'section' && n.ancestors.includes(progressBody))
+  assert.deepEqual(progressSections.map(n => n.attrs['aria-label']),
+    ['Career rank', 'Freight unlocks', 'Your firm', 'Work experience', 'Reputation', 'Career statistics', 'Cargo milestones', 'Speed cameras'],
+    'Progress leads with rank and next goals, retaining work, reputation, milestones and fines')
+  for (const section of progressSections) {
+    assert(scrollAncestor(section), section.attrs['aria-label'] + ' must stay reachable in the Progress scroller')
+  }
+  const experienceMeter = nodes.find(n => n.name === 'progress' &&
+    n.ancestors.some(p => p.attrs['ng-repeat'] === 'w in career.work track by w.id'))
+  assert(experienceMeter, 'each work category shows progress toward its experience ceiling')
+  assert.equal(experienceMeter.attrs['ng-attr-max'], '{{ w.exp.full }}', 'experience goal is supplied by Lua, not a second XP system')
+  assert.equal(experienceMeter.attrs['ng-attr-value'], '{{ w.exp.jobs }}')
+  assert(nodes.some(n => n.ancestors.includes(progressBody) &&
+    n.attrs['ng-repeat'] === 'r in career.firm.requirements track by r.id'), 'firm checklist reuses personal career requirements')
   assert(nodes.some(n => n.classes.has('cep-notices')), 'Unbounded alerts can displace the action bar')
   // Work: one row of job type buttons (no pop-up: it could not be scrolled with the holder's buttons in VR)
   const workModes = nodes.filter(n => n.name === 'button' && n.ancestors.some(p => p.classes.has('cep-work-modes')))

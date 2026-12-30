@@ -1,10 +1,15 @@
 # Publishing updates and the host auto-updater
 
-Mod version `0.15.0-coop.2`, protocol `1`. Server plugin, server bundle and client mod update together; clients with a
+Mod version `0.15.0-coop.3`, protocol `1`. Server plugin, server bundle and client mod update together; clients with a
 different addon version are refused by the server (`Mod version not supported by this server`), so no old client can
 take jobs on a new server.
 
 ## 1. Publish a new version (once per release)
+
+`0.15.0-coop.3` is a pre-release pending live two-client acceptance. The release
+workflow publishes pre-releases; the normal GitHub `/releases/latest` updater does
+not install them. Download this trial manually from its tagged release page.
+After acceptance, stable promotion is an explicit GitHub release decision.
 
 1. Bump the version in all four places (the build fails with `VERSION_ERROR` if they differ):
    - `package.json` (and the two root `version` fields in `package-lock.json`),
@@ -18,11 +23,12 @@ take jobs on a new server.
 3. Run `npm test`, `python -m unittest tests.test_coop_updater`, `npm run build`.
 4. Commit, then tag and push:
    ```bash
-   git tag v0.15.0-coop.2
-   git push origin coop-phase1 --tags
+   git tag v0.15.0-coop.3
+    git push origin HEAD
+    git push origin v0.15.0-coop.3
    ```
    `.github/workflows/coop-release.yml` runs tests + build and publishes a GitHub Release with ONE asset:
-   `CargoEarthCoop-0.15.0-coop.2.zip` (everything inside) and English install instructions as the release body.
+   `CargoEarthCoop-0.15.0-coop.3.zip` (everything inside) and English install instructions as the release body.
    No separate checksum asset is uploaded: GitHub shows the zip's SHA-256 next to the asset and exposes it as the
    asset `digest`, which the updater verifies automatically.
 5. Players get the new client mod from the server's `Resources/Client` when they join (or install it manually); the host
@@ -36,8 +42,8 @@ Python 3.9+, standard library only. It reads `updater.json` (see `host-updater.e
 | key | meaning |
 |---|---|
 | `server_dir` | BeamMP server directory (contains `Resources/`); relative paths are relative to the config file |
-| `repo` | GitHub `OWNER/REPO` – uses `https://api.github.com/repos/<repo>/releases/latest` |
-| `feed_url` | alternative to `repo`: URL returning `{"version":"0.15.0-coop.2","url":"https://.../bundle.zip","sha256":"..."}` |
+| `repo` | GitHub `OWNER/REPO` â€“ uses `https://api.github.com/repos/<repo>/releases/latest` |
+| `feed_url` | alternative to `repo`: URL returning `{"version":"0.15.0-coop.3","url":"https://.../bundle.zip","sha256":"..."}` |
 | `asset_name` | optional exact asset filename; default: `CargoEarthCoop-<version>.zip` (also accepts old `cargo-earth-coop-*.zip`) |
 | `interval_seconds` | loop period (default 900 s, minimum 30) |
 | `restart_command` | optional list, e.g. `["C:/BeamMP-Server/restart-server.cmd"]`; run in `server_dir` after an update |

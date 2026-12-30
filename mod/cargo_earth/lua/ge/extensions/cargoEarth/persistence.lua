@@ -14,6 +14,17 @@ local function garage(g)
   if type(g) ~= 'table' or not optional(g, 'started', 'boolean') or not optional(g, 'inventory', 'table') or not optional(g, 'parked', 'table') then return false end
   if g.car ~= nil and not car(g.car) then return false end
   for _, parked in ipairs(g.parked or {}) do if not car(parked) then return false end end
+  local receipts, count = g.transferReceipts, 0
+  if receipts ~= nil then
+    if type(receipts) ~= 'table' then return false end
+    for txId, receipt in pairs(receipts) do
+      count = count + 1
+      if count > 128 or type(txId) ~= 'string' or #txId < 1 or #txId > 128
+        or type(receipt) ~= 'table' or receipt.txId ~= txId
+        or type(receipt.fleetId) ~= 'string' or #receipt.fleetId < 1 or #receipt.fleetId > 128
+         or (receipt.status ~= 'imported' and receipt.status ~= 'exported' and receipt.status ~= 'sold') then return false end
+    end
+  end
   return g.debt == nil or (finite(g.debt) and g.debt >= 0)
 end
 local tiers = {van = true, rigid = true, semi = true, car = true, suv = true, trailer = true, drawbar = true, bus = true}   -- (cargoEarth/haul tiers, plus own-trailer and drawbar jobs)

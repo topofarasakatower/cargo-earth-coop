@@ -117,10 +117,10 @@ local util = { JsonEncode = function(t) return t end, JsonDecode = function(d) r
 local now = 1000
 local rt = CE.newRuntime({ mp = mp, util = util, fs = memfs(), now = function() return now end, statePath = 'state.json', log = function() end })
 rt:boot()
-rt:onHello(1, { proto = 1, addon = '0.15.0-coop.2' })
+rt:onHello(1, { proto = 1, addon = '0.15.0-coop.3' })
 rt:onBoardPublish(1, { offers = { offer(1) } })
 sent = {}; chats = {}
-rt:onHello(2, { proto = 1, addon = '0.15.0-coop.2' })
+rt:onHello(2, { proto = 1, addon = '0.15.0-coop.3' })
 local welcome
 for _, m in ipairs(sent) do if m.event == 'ceCoopWelcome' and m.pid == 2 then welcome = m.data end end
 assert(welcome and type(welcome.convoys) == 'table' and welcome.config.convoyTtlSeconds == 7200 and welcome.config.maxConvoySize == 4)
@@ -177,7 +177,7 @@ local members
 for _, c in ipairs(rt.state.convoys) do if c.convoyId == cid2 then members = c.members end end
 assert(members[2].status == 'offline')
 sent = {}
-rt:onHello(1, { proto = 1, addon = '0.15.0-coop.2' })
+rt:onHello(1, { proto = 1, addon = '0.15.0-coop.3' })
 for _, c in ipairs(rt.state.convoys) do if c.convoyId == cid2 then members = c.members end end
 assert(members[2].status == 'joined')
 -- sweep announces ended convoys and persists; announce=false silences chat
@@ -187,14 +187,14 @@ rt:onSweep()
 assert(#rt.state.convoys == 0 and #chats == 1 and chats[1].text:find('Convoy ended', 1, true))
 local quiet = CE.newRuntime({ mp = mp, util = util, fs = memfs(), now = function() return 1000 end, statePath = 'q.json', log = function() end, config = { announce = false } })
 quiet:boot(); chats = {}
-quiet:onHello(1, { proto = 1, addon = '0.15.0-coop.2' }); quiet:onHello(2, { proto = 1, addon = '0.15.0-coop.2' })
+quiet:onHello(1, { proto = 1, addon = '0.15.0-coop.3' }); quiet:onHello(2, { proto = 1, addon = '0.15.0-coop.3' })
 quiet:onBoardPublish(2, { offers = { offer(1) } }); quiet:onBoardClaim(2, { boardId = '1' })
 assert(#chats == 0)
 -- install registers the two new events and globals exist
 assert(type(CE_onConvoyJoin) == 'function' and type(CE_onConvoyUpdate) == 'function')
 local registered = {}
 CE.install({ RegisterEvent = function(n) registered[#registered + 1] = n end, TriggerClientEvent = function() end }, util, { fs = memfs(), now = function() return 1 end, statePath = 'i.json', log = function() end })
-assert(table.concat(registered, ',') == 'ceCoopHello,ceCoopBoardPublish,ceCoopBoardClaim,ceCoopBoardClose,ceCoopConvoyJoin,ceCoopConvoyUpdate,onPlayerDisconnect,ceCoopSweep')
+assert(table.concat(registered, ',') == 'ceCoopHello,ceCoopTrafficJoin,ceCoopTrafficFrame,ceCoopBoardPublish,ceCoopBoardClaim,ceCoopBoardClose,ceCoopConvoyJoin,ceCoopConvoyUpdate,ceCoopSharedJoin,ceCoopSharedTransition,ceCoopSharedGrantAck,ceCoopMarketPublish,ceCoopMarketWithdraw,ceCoopMarketReserve,ceCoopMarketSellerConfirm,ceCoopMarketCommit,ceCoopMarketAbort,ceCoopMarketReceiptAck,onPlayerDisconnect,ceCoopSweep')
 print('coop-convoy task3 ok')
 
 -- task 4: client protocol helpers for convoy jobs

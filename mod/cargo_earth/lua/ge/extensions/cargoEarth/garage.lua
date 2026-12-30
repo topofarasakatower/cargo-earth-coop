@@ -1465,6 +1465,103 @@ function M.savedConfig(car)
   end
 end
 
+-- Public vehicle fields used for a peer transfer. Never copy career-local identifiers,
+-- ownership links, physical damage snapshots, insurance or service state.
+local transferFields = { 'model', 'key', 'name', 'kind', 'km', 'condition', 'paid', 'config', 'parts', 'faults' }
+local function transferCopy(value, depth, budget)
+  depth = depth or 0
+  budget = budget or { nodes = 0, bytes = 0 }
+  budget.nodes = budget.nodes + 1
+  if budget.nodes > 512 or depth > 10 then return nil, 'too_large' end
+  local kind = type(value)
+  if kind == 'nil' or kind == 'boolean' then return value end
+  if kind == 'number' then
+    if value ~= value or value == math.huge or value == -math.huge then return nil, 'bad_number' end
+    return value
+  end
+  if kind == 'string' then
+    budget.bytes = budget.bytes + #value
+    if #value > 4096 or budget.bytes > 24576 then return nil, 'too_large' end
+    return value
+  end
+  if kind ~= 'table' then return nil, 'bad_value' end
+  local out = {}
+  for key, child in pairs(value) do
+    if type(key) ~= 'string' and (type(key) ~= 'number' or key < 1 or key % 1 ~= 0 or key > 256) then
+      return nil, 'bad_key'
+    end
+    local copied, err = transferCopy(child, depth + 1, budget)
+    if err then return nil, err end
+    out[key] = copied
+  end
+  return out
+end
+
+local function safeTransferCar(car)
+  if type(car) ~= 'table' or type(car.model) ~= 'string' or car.model == '' or #car.model > 128 then
+    return nil, 'bad_car'
+  end
+  local out = {}
+  for _, field in ipairs(transferFields) do
+    local value = car[field]
+    if value ~= nil then
+      local copied, err = transferCopy(value, 0, { nodes = 0, bytes = 0 })
+      if err then return nil, err end
+      out[field] = copied
+    end
+  end
+  if out.key ~= nil and (type(out.key) ~= 'string' or #out.key > 128) then return nil, 'bad_key' end
+  if out.name ~= nil and (type(out.name) ~= 'string' or #out.name > 128) then return nil, 'bad_name' end
+  if out.km ~= nil and (type(out.km) ~= 'number' or out.km < 0 or out.km > 10000000) then return nil, 'bad_km' end
+  if out.condition ~= nil and (type(out.condition) ~= 'number' or out.condition < 0 or out.condition > 1) then
+    return nil, 'bad_condition'
+  end
+  if out.paid ~= nil and (type(out.paid) ~= 'number' or out.paid < 0 or out.paid > 1000000000) then
+    return nil, 'bad_paid'
+  end
+  if out.config ~= nil and type(out.config) ~= 'table' then return nil, 'bad_config' end
+  if out.parts ~= nil and type(out.parts) ~= 'table' then return nil, 'bad_parts' end
+  if out.config and out.config.model and out.config.model ~= out.model then return nil, 'model_mismatch' end
+  return out
+end
+
+function M.exportTransferCar(G, g, fleetId)
+  if type(fleetId) ~= 'string' or fleetId == '' or type(g) ~= 'table' then return nil, 'bad_request' end
+  local car = M.parkedCar(g, tonumber(fleetId) or fleetId)
+  if not car then return nil, 'not_parked' end
+  if car.loaner or car.driver ~= nil or car.hired then return nil, 'not_owned' end
+  if type(G) ~= 'table' or type(G.modelExists) ~= 'function' or not G.modelExists(car.model, car.key) then
+    return nil, 'missing_model'
+  end
+  return safeTransferCar(car)
+end
+
+function M.importTransferCar(G, g, transfer, txId)
+  if type(G) ~= 'table' or type(g) ~= 'table' or type(txId) ~= 'string'
+    or txId == '' or #txId > 96 or not txId:match('^[%w:_%-]+$') then return nil, 'bad_request' end
+  g.transferReceipts = type(g.transferReceipts) == 'table' and g.transferReceipts or {}
+  local prior = g.transferReceipts[txId]
+  if prior then return true, prior end
+  local car, err = safeTransferCar(transfer)
+  if not car then return nil, err end
+  if type(G.modelExists) ~= 'function' or not G.modelExists(car.model, car.key) then return nil, 'missing_model' end
+  local config = car.config
+  if type(config) ~= 'table' then
+    if type(car.parts) ~= 'table' then return nil, 'bad_config' end
+    config = { format = 2, model = car.model, parts = car.parts }
+  end
+  if config.model and config.model ~= car.model then return nil, 'model_mismatch' end
+  car.config = config
+  car.physicalDamage, car.damageFile = nil, nil
+  car.driver, car.hired, car.loaner = nil, nil, nil
+  car.insurance, car.service, car.sellerLat, car.sellerLon = nil, nil, nil, nil
+  local ok = pcall(M.park, g, car)
+  if not ok or type(car.fleetId) ~= 'number' then return nil, 'park_failed' end
+  local receipt = { txId = txId, fleetId = tostring(car.fleetId), status = 'imported' }
+  g.transferReceipts[txId] = receipt
+  return true, receipt
+end
+
 -- Back to your own car after looking at a dealer listing.
 function M.previewEnd(G, g)
   if not g.preview then return false, 'Not looking at a car' end

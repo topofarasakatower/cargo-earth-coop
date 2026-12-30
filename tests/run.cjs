@@ -34,6 +34,11 @@ run(fs.readFileSync('tests/dash.lua', 'utf8'), 'tests/dash.lua')
 run(fs.readFileSync('tests/wreck.lua', 'utf8'), 'tests/wreck.lua')
 run(fs.readFileSync('tests/bus-controls.lua', 'utf8'), 'tests/bus-controls.lua')
 run(fs.readFileSync('tests/signs.lua', 'utf8'), 'tests/signs.lua')
+run(fs.readFileSync('tests/environment.lua', 'utf8'), 'tests/environment.lua')
+run(`package.path = package.path .. ';coop/server/CargoEarthCoop/?.lua'`, 'traffic-path')
+run(fs.readFileSync('tests/traffic-sync.lua', 'utf8'), 'tests/traffic-sync.lua')
+run(fs.readFileSync('tests/traffic-render.lua', 'utf8'), 'tests/traffic-render.lua')
+run(fs.readFileSync('tests/traffic-environment.lua', 'utf8'), 'tests/traffic-environment.lua')
 // Exercise the actual supplied freight pack as well as the small rule fixtures.
 function toLua(value) {
   if (value === null || value === undefined) return 'nil'

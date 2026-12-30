@@ -994,7 +994,19 @@ angular.module('beamng.apps')
   var NEW_CAREER_HTML =
     '<div class="cep-row" style="margin-top:6px"><input class="cep-input" type="text" maxlength="32" autocomplete="off" spellcheck="false" ' +
       'aria-label="Name of the new career" placeholder="{{ s.newName }}" ng-model="newSave.name"></div>'
+  function appLogoHTML(app) {
+    return '<span class="cep-app-logo" ng-style="{background: ' + app + '.color}" aria-hidden="true">' +
+      '<svg viewBox="0 0 24 24" focusable="false"><path ng-attr-d="{{ ' + app + '.icon }}"/></svg></span>'
+  }
   var CSS =
+    '.cep-app-home{--home-ink:#f4eee8;--home-muted:#b8aea5;--home-line:#49413a;--home-accent:#ff7954;position:absolute;inset:0;z-index:20;overflow:auto;display:flex;flex-direction:column;padding:16px 14px 12px;color:var(--home-ink);background:#201c19;font-family:inherit}' +
+    '.cep-app-heading{padding:4px 0 16px}.cep-app-heading small{font-size:10px;letter-spacing:.18em;color:var(--home-accent);font-weight:700}.cep-app-heading h2{font-size:24px;font-weight:650;line-height:1.15;letter-spacing:-.04em;margin:8px 0}.cep-app-heading p{font-size:11px;line-height:1.5;color:var(--home-muted);margin:0}' +
+    '.cep-app-topline{display:flex;justify-content:space-between;align-items:center}.cep-app-clock{font-size:12px;font-variant-numeric:tabular-nums}.cep-app-section{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--home-muted)}.cep-app-section:after{content:"";height:1px;flex:1;background:var(--home-line)}' +
+    '.cep-app-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px}.cep-app-icon{appearance:none;border:0;background:none;color:inherit;display:flex;align-items:center;flex-direction:column;gap:5px;min-width:0;font:inherit;font-size:9.5px;line-height:1.5;cursor:pointer;padding:0;overflow-wrap:anywhere}' +
+    '.cep-app-logo{width:44px;height:44px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;box-shadow:inset 0 1px 0 #ffffff30,0 3px 6px #0003}.cep-app-logo svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.cep-app-icon .cep-app-logo{transition:transform .15s,filter .15s}.cep-app-icon:hover .cep-app-logo{transform:translateY(-2px);filter:brightness(1.12)}' +
+    '.cep-app-dock{display:flex;gap:8px;margin-top:auto;padding:12px 0 0}.cep-app-dock button{flex:1;background:#302a25;border:1px solid var(--home-line);border-radius:16px;color:inherit;min-height:50px;font:inherit;font-size:10px;line-height:1.5;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;padding:6px}.cep-app-dock .cep-app-logo{width:26px;height:26px;border-radius:8px;box-shadow:none}.cep-app-dock svg{width:18px;height:18px}.cep-app-home button:focus-visible{outline:2px solid var(--home-accent);outline-offset:3px}' +
+    '.cep-app-header{flex:0 0 auto;min-height:44px;display:flex;align-items:center;gap:8px;padding:4px 8px;color:var(--ink);background:var(--paper);border-bottom:1px solid var(--line)}.cep-app-header button{border:0;background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer;min-height:32px;padding:5px}.cep-app-header strong{flex:1;font-size:13px}.cep-app-header small{font-size:9px;color:var(--muted)}.cep-app-header .cep-app-logo,.cem-head .cep-app-logo{width:28px;height:28px;border-radius:9px;box-shadow:none}.cep-app-header svg,.cem-head .cep-app-logo svg{width:19px;height:19px}.cep-app-header button:focus-visible{outline:2px solid var(--tomato);outline-offset:1px}' +
+    '@media(prefers-reduced-motion: reduce){.cep-app-icon .cep-app-logo{transition:none}.cep-app-icon:hover .cep-app-logo{transform:none}}' +
     '.cep{--ink:#1d1b19;--paper:#fbf7f2;--card:#fff;--muted:#7b726a;--line:#e8e0d7;--tomato:#e8452c;--ok:#2f8f5b;--warn:#c98a10;' +
     'width:100%;height:100%;box-sizing:border-box;padding:9px;background:#141312;border-radius:34px;' +
     'box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 0 0 2px #2b2926;font-family:"Segoe UI",Roboto,system-ui,sans-serif;' +
@@ -1086,6 +1098,10 @@ angular.module('beamng.apps')
     '.cep-dist{font-size:40px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}' +
     '.cep-dist small{font-size:16px;font-weight:700;margin-left:3px}' +
     '.cep-time{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.cep-time i{display:block;height:100%;background:var(--ok)}' +
+    '.cep-progress h2{margin:0}.cep-progress .cep-sub{line-height:1.5}.cep-progress-rank{border-left:3px solid var(--tomato)}' +
+    '.cep-progress-rank .cep-big{font-size:28px}.cep-progress-meter{display:block;appearance:none;width:100%;height:6px;border:0;border-radius:3px;overflow:hidden;background:var(--line);accent-color:var(--ok);margin:8px 0}' +
+    '.cep-progress-meter::-webkit-progress-bar{background:var(--line)}.cep-progress-meter::-webkit-progress-value{background:var(--ok)}' +
+    '.cep-progress-meter::-moz-progress-bar{background:var(--ok)}.cep-progress-check{padding:8px 0;border-top:1px solid var(--line)}' +
     '.cep-hold{margin-top:8px;height:10px;border-radius:5px;background:var(--line);overflow:hidden}' +
     '.cep-hold i{display:block;height:100%;background:var(--tomato);transition:width .25s linear}' +
     '.cep-time.warn i{background:var(--warn)}.cep-time.late i{background:var(--tomato)}' +
@@ -1200,6 +1216,21 @@ angular.module('beamng.apps')
     '.cep-newtile .cep-thumb{width:100%;height:0;padding-top:58%;pointer-events:none}.cep-newtile .cep-thumb i{background-size:contain}' +
     '.cep-newtile b{font-size:12px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
     '.cep-newtile span{font-size:12px;font-weight:700}.cep-newtile small{font-size:10px;opacity:.75}' +
+    '.cep-market-mast{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:12px 2px 6px}' +
+    '.cep-market-mast b{display:block;font-size:17px;letter-spacing:-.3px}.cep-market-mast small{display:block;margin-top:3px;color:var(--muted);font-size:11px}' +
+    '.cep-market-mark{flex:0 0 auto;padding:5px 8px;border-radius:999px;background:var(--tomato);color:#fff;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase}' +
+    '.cep-market-feed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0}' +
+    '.cep-market-post{width:100%;padding:6px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:inherit;text-align:left;cursor:pointer}' +
+    '.cep-market-post .cep-thumb{width:100%;height:0;padding-top:66%;margin-bottom:5px}.cep-market-post b{display:block;font-size:12px;line-height:1.25}' +
+    '.cep-market-post .cep-thumb i{background-size:contain}' +
+    '.cep-market-post>span{display:block;margin-top:3px;font-size:12px;font-weight:800}.cep-market-post small{display:block;margin-top:3px;color:var(--muted);font-size:10px}' +
+    '.cep-market-post.on{box-shadow:inset 0 0 0 2px var(--tomato)}' +
+    '.cep-tune-slot{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}' +
+    '.cep-tune-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;cursor:pointer;min-height:36px}.cep-tune-head b{font-size:13px}' +
+    '.cep-tune-slot[open]>.cep-tune-head{border-bottom:1px solid var(--line);padding-bottom:8px}.cep-tune-head:focus-visible,.cep-tune-option:focus-visible,.cep-market-post:focus-visible{outline:2px solid var(--tomato);outline-offset:3px}' +
+    '.cep-tune-installed{color:var(--muted);font-size:11px;margin-top:3px}.cep-tune-options{display:flex;flex-direction:column;gap:5px;margin-top:8px}' +
+    '.cep-tune-option{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:36px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:transparent;color:inherit;text-align:left;font:inherit;font-size:12px;cursor:pointer}' +
+    '.cep-tune-option.on{border-color:var(--tomato);box-shadow:inset 0 0 0 1px var(--tomato)}.cep-tune-option small{flex:0 0 auto;color:var(--muted)}' +
     '.cep-newdetail{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--card)}' +
     '.cep-newdetail .cep-thumb.big{width:100%;max-width:340px;height:170px;padding-top:0;align-self:center}' +
     '.cep-newdetail .cep-market-actions{display:flex;flex-direction:column;gap:6px}.cep-newdetail .cep-market-actions button{min-height:36px;width:100%}' +
@@ -1221,6 +1252,8 @@ angular.module('beamng.apps')
     // a background picture, not <img>: Angular's img sanitizer (dash phone page) refuses local:// game files, and a
     // missing file just leaves the outline underneath showing
     '.cep-thumb i{position:absolute;top:0;left:0;right:0;bottom:0;background:center/cover no-repeat}' +
+    '.cep-market-photo{width:100%;height:0;padding-top:66%;margin-bottom:10px;cursor:default}' +
+    '.cep-market-photo i{background-size:contain}' +
     '.cep-thumb.big{width:100%;height:0;padding-top:56%;cursor:default;margin-bottom:6px}.cep-thumb.big i{background-size:contain}' +
     '.cem .cep-scroll.cep-market-list{display:flex}.cep-market-card{flex-shrink:0;display:flex;flex-direction:column;gap:12px;padding:14px;margin:12px 0;border-radius:12px;background:var(--card);min-width:0}' +
     '.cep-market-card .cep-cartop{flex-direction:column}.cep-market-card .cep-thumb{width:100%;height:130px}' +
@@ -1355,7 +1388,19 @@ angular.module('beamng.apps')
     '@media (max-width:620px){.cem-panel{flex-direction:column;width:100vw;height:100vh;max-height:none;border-radius:0}' +
     '.cem-side{width:auto;flex-direction:row;flex-wrap:wrap;max-height:28vh;padding:14px 16px 8px}.cem-brand,.cem-money{display:none}' +
     '.cem-side button{width:auto;padding:6px 8px;font-size:12px}.cem-head{padding:12px 16px 4px}.cem .cep-body{padding:6px 16px 14px}.cem .cem-live{margin:4px 16px 0}' +
-    '.cem .cep-scroll{display:flex}}'
+    '.cem .cep-scroll{display:flex}}' +
+    '.cem.cem-phone{position:absolute;inset:9px;width:auto;height:auto;background:transparent;border-radius:26px;overflow:hidden}' +
+    '.cem-phone .cem-panel{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:26px;box-shadow:none}' +
+    '.cem-phone .cem-side,.cem-phone .cem-live{display:none}' +
+    '.cem-phone .cem-head{padding:14px 12px 10px;border-bottom:1px solid var(--line);gap:8px}' +
+    '.cem-phone .cem-head h1{font-size:18px}.cem-phone .cem-close{padding:6px 10px}' +
+    '.cem-phone .cep-body{padding:10px 12px 12px;min-width:0}' +
+    '.cem-phone .cep-scroll{display:flex;flex-direction:column;min-width:0}' +
+    '.cem-phone .cep-newgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}' +
+    '.cem-phone .cep-actionbar{flex-shrink:0}.cem-phone .cep-subtabs{flex-shrink:0;overflow-x:auto}' +
+    '.cep-market-filters{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px}' +
+    '.cep-market-filters summary{cursor:pointer;font-weight:700}.cep-market-filters[open] summary{margin-bottom:8px}' +
+    '.cem-phone button:focus-visible,.cem-phone input:focus-visible,.cem-phone summary:focus-visible{outline:2px solid var(--tomato);outline-offset:2px}'
 
   // Dark mode (Settings → Dark mode, kept by the game for both phones and the Menu): the same colour names, darker.
   var DARK_CSS =
@@ -1490,7 +1535,7 @@ angular.module('beamng.apps')
 
   return {
     template:
-      '<div style="width:100%;height:100%"><style>' + CSS + DASH_CSS + MENU_CSS + DARK_CSS + HQ_CSS + HOME_CSS + '</style>' +
+      '<div style="position:relative;width:100%;height:100%"><style>' + CSS + DASH_CSS + MENU_CSS + DARK_CSS + HQ_CSS + HOME_CSS + '</style>' +
       '<div class="cehq" ng-show="homeOpen" role="dialog" aria-label="Home garage">' +
       '<div class="cehq-panel" ng-if="homeOpen">' +
         '<div class="cehq-head">' +
@@ -1649,7 +1694,7 @@ angular.module('beamng.apps')
         '<div class="cem-pad-foot"><button ng-click="sdo(\'dash\', \'reset\')">Start over</button>' +
           '<button class="ok" ng-click="closeMovePad()">Done</button></div>' +
         '<div class="cem-pad-error" ng-if="st.dash.error">{{ st.dash.error }}</div></div>' +
-      '<div class="cem" ng-class="[{dark: dark, still: ease.still}, \'t-\' + (textSize || \'normal\')]" ng-show="panel" role="dialog" aria-label="Cargo Earth menu">' +
+      '<div class="cem" ng-class="[{dark: dark, still: ease.still, \'cem-phone\': phonePanel()}, \'t-\' + (textSize || \'normal\')]" ng-show="panel" role="dialog" aria-label="Cargo Earth menu">' +
       '<div class="cem-panel" ng-if="panel">' +
       '<div class="cem-dim" ng-if="brightNow() < 100" ng-style="{opacity: (100 - brightNow()) / 100}"></div>' +
       '<nav class="cem-side" aria-label="Menu sections">' +
@@ -1671,8 +1716,9 @@ angular.module('beamng.apps')
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V7l8-4 8 4v14M9 21v-6h6v6M8 10h2M14 10h2"/></svg>Firm</button>' +
         '<button ng-class="{on: panelOn(\'settings\')}" ng-attr-aria-current="{{ panelOn(\'settings\') ? \'page\' : undefined }}" ng-click="openPanel(\'settings\')">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--card)"/><circle cx="15" cy="12" r="2" fill="var(--card)"/><circle cx="9" cy="18" r="2" fill="var(--card)"/></svg>Settings</button></nav>' +
-      '<div class="cem-main"><div class="cem-head"><h1>{{ panelTitle() }}</h1>' +
-        '<button class="cem-close" ng-click="closePanel()">Close</button></div>' +
+      '<div class="cem-main"><div class="cem-head"><span ng-if="currentApp && !menuOnly">' + appLogoHTML('currentApp') + '</span><h1>{{ phonePanel() ? currentApp.label : panelTitle() }}</h1>' +
+        '<button class="cem-close" ng-if="phonePanel()" ng-click="showApps()">Apps</button>' +
+        '<button class="cem-close" ng-if="!phonePanel()" ng-click="closePanel()">Close</button></div>' +
       '<button class="cep-live cem-live" ng-if="showLiveShortcut() && (s.active || s.screen === \'incoming\')" ng-click="openLiveWork()">' +
         '<i class="cep-dot-live"></i><span><strong>{{ liveTitle() }}</strong><small>{{ liveDetail() }}</small></span>' +
         '<em class="cep-live-left" ng-if="liveLeft()"><strong>{{ liveLeft().dist }}</strong><small ng-if="liveLeft().time">{{ liveLeft().time }}</small></em>' +
@@ -1703,10 +1749,50 @@ angular.module('beamng.apps')
         '</div></div>' +
 
       // career
-      '<div class="cep-body" ng-if="panel === \'career\' && careerView === \'progress\'">' +
-        '<div class="cep-sub" ng-if="!career">Loading…</div>' +
-        '<div class="cep-scroll" ng-if="career">' +
-          '<div class="cep-card" ng-if="career.reputation"><div class="cep-label">Reputation</div>' +
+      '<div class="cep-body cep-progress" ng-if="panel === \'career\' && careerView === \'progress\'">' +
+        '<div class="cep-sub" role="status" ng-if="!career && !pageErrors.career">Loading…</div>' +
+        '<div class="cep-msg" role="alert" ng-if="pageErrors.career">{{ pageErrors.career }} <button class="cep-sm ghost" ng-click="openPanel(\'career\', \'progress\', true)">Retry Progress</button></div>' +
+        '<div class="cep-sub" role="status" ng-if="career && !career.rank">Career progress is not available yet.</div>' +
+        '<div class="cep-scroll" ng-if="career.rank">' +
+          '<section class="cep-card cep-progress-rank" aria-label="Career rank"><h2 class="cep-label">Delivery rank</h2>' +
+            '<div class="cep-big">{{ career.rank }}</div>' +
+            '<div class="cep-sub">Your personal career · {{ fmt.int(career.completed) }} completed jobs</div>' +
+            '<div ng-if="career.nextRank && career.nextAt > 0">' +
+              '<progress class="cep-progress-meter" aria-label="Progress toward next rank" ng-attr-max="{{ career.nextAt }}" ng-attr-value="{{ career.completed }}"></progress>' +
+              '<div class="cep-sub"><b>{{ fmt.int(career.nextAt > career.completed ? career.nextAt - career.completed : 0) }} jobs to {{ career.nextRank }}</b></div>' +
+              '<div class="cep-sub">{{ fmt.int(career.completed) }} of {{ fmt.int(career.nextAt) }} completed jobs</div></div>' +
+            '<div class="cep-sub" ng-if="!career.nextRank">Highest rank reached</div>' +
+            '<div class="cep-sub" ng-repeat="r in career.ranks track by r.name" ng-if="r.perk">{{ r.name }} ({{ r.at }} jobs): {{ fmt.text(r.perk) }}</div></section>' +
+          '<section class="cep-card" aria-label="Freight unlocks" ng-if="career.trucking"><h2 class="cep-label">Freight unlocks</h2>' +
+            '<div class="cep-sub" ng-if="career.trucking.free">Free play · All freight tiers unlocked</div>' +
+            '<div class="cep-stack" ng-if="!career.trucking.free">' +
+              '<div class="cep-sub">Current tier: <b>{{ career.trucking.label }}</b></div>' +
+              '<div><div class="cep-keyval"><strong>Box trucks</strong><span class="cep-sub">{{ career.trucking.unlocked !== "van" ? "Unlocked" : "Locked" }}</span></div>' +
+                '<progress class="cep-progress-meter" aria-label="Van hauls toward box trucks" ng-attr-max="{{ career.trucking.vanGoal }}" ng-attr-value="{{ career.trucking.van }}"></progress>' +
+                '<div class="cep-sub">{{ career.trucking.van }} / {{ career.trucking.vanGoal }} van hauls</div></div>' +
+              '<div><div class="cep-keyval"><strong>Semis</strong><span class="cep-sub">{{ career.trucking.unlocked === "semi" ? "Unlocked" : "Locked" }}</span></div>' +
+                '<progress class="cep-progress-meter" aria-label="Box truck hauls toward semis" ng-attr-max="{{ career.trucking.rigidGoal }}" ng-attr-value="{{ career.trucking.rigid }}"></progress>' +
+                '<div class="cep-sub">{{ career.trucking.rigid }} / {{ career.trucking.rigidGoal }} box truck hauls</div></div>' +
+              '<div class="cep-sub" ng-if="career.trucking.unlocked === \'semi\'">{{ career.trucking.semi }} tractor hauls</div></div></section>' +
+          '<section class="cep-card" aria-label="Your firm" ng-if="career.firm"><h2 class="cep-label">Your firm</h2>' +
+            '<div ng-if="career.firm.founded"><div class="cep-name">{{ career.firm.name }}</div><div class="cep-sub">Firm founded</div></div>' +
+            '<div ng-if="!career.firm.founded">' +
+              '<div class="cep-sub">{{ career.firm.ready ? "Ready to found your firm." : "What you need to found your firm:" }}</div>' +
+              '<div class="cep-progress-check" ng-repeat="r in career.firm.requirements track by r.id">' +
+                '<div class="cep-keyval"><strong>{{ r.label }}</strong><span class="cep-sub" ng-style="{color: r.done ? \'var(--ok)\' : \'var(--muted)\'}">{{ r.done ? "Met" : "Needed" }}</span></div>' +
+                '<div class="cep-sub">{{ fmt.text(r.detail) }}</div></div></div></section>' +
+          '<section class="cep-stack" aria-label="Work experience" ng-if="career.work.length"><h2 class="cep-label">Work experience</h2>' +
+            '<div class="cep-card" ng-repeat="w in career.work track by w.id">' +
+              '<div class="cep-keyval"><strong>{{ w.name }}</strong>' +
+                '<span class="cep-sub" ng-if="w.ready" style="color:var(--ok)">Available</span><span class="cep-sub" ng-if="!w.ready">Locked</span></div>' +
+              '<div ng-if="w.exp"><div class="cep-sub">{{ w.exp.jobs }} jobs · <b>+{{ fmt.pct(w.exp.rate) }} pay</b> · max +{{ fmt.pct(w.exp.max) }}</div>' +
+                '<progress class="cep-progress-meter" ng-if="w.exp.full > 0" ng-attr-aria-label="{{ w.name }} experience" ng-attr-max="{{ w.exp.full }}" ng-attr-value="{{ w.exp.jobs }}"></progress>' +
+                '<div class="cep-sub" ng-if="w.exp.full > 0">{{ w.exp.jobs >= w.exp.full ? "Maximum experience bonus reached" : fmt.int(w.exp.full - w.exp.jobs) + " jobs to maximum bonus" }}</div></div>' +
+              '<div class="cep-sub" ng-if="!w.ready && w.missing" style="color:var(--tomato)">{{ fmt.text(w.missing) }}</div>' +
+              '<div class="cep-sub">{{ fmt.text(w.what) }}</div>' +
+              '<div class="cep-sub"><b>Needs:</b> {{ fmt.text(w.needs) }}</div>' +
+              '<div class="cep-sub" ng-if="w.perHour">About {{ fmt.money(w.perHour) }} an hour</div></div></section>' +
+          '<section class="cep-card" aria-label="Reputation" ng-if="career.reputation"><h2 class="cep-label">Reputation</h2>' +
             '<div class="cep-keyval"><strong>Courier</strong><span><span class="cep-stars">★</span> <strong>{{ fmt.num(career.reputation.courier.score) }}</strong>' +
               '<span class="cep-sub"> {{ fmt.trend(career.reputation.courier.trend) }}</span></span></div>' +
             '<div class="cep-sub">{{ career.reputation.courier.rated ? "Average of your last " + career.reputation.courier.rated + " food orders." : "No ratings yet." }}' +
@@ -1717,44 +1803,18 @@ angular.module('beamng.apps')
               '<span class="cep-sub"> {{ fmt.trend(career.reputation.freight.trend) }}</span></span></div>' +
             '<div class="cep-sub">{{ career.reputation.freight.rated ? "Average of your last " + career.reputation.freight.rated + " freight and company jobs." : "No ratings yet." }}' +
               '<span ng-if="career.reputation.freight.payFactor > 1"> Preferred carrier: +{{ fmt.pct(career.reputation.freight.payFactor - 1) }} pay.</span>' +
-              '<span ng-if="career.reputation.freight.payFactor < 1" style="color:var(--tomato)"> Freight pay −{{ fmt.pct(1 - career.reputation.freight.payFactor) }}.</span></div></div>' +
-          '<div class="cep-card" ng-if="career.fines.count"><div class="cep-label">Speed cameras</div>' +
-            '<div class="cep-keyval"><span>Fines</span><strong>{{ career.fines.count }} for {{ fmt.money(career.fines.paid) }}</strong></div></div>' +
-          '<div class="cep-card"><div class="cep-label">Delivery rank</div>' +
-            '<div class="cep-big">{{ career.rank }}</div>' +
-            '<div ng-if="career.nextRank">' +
-              '<div class="cep-sub">Next rank: {{ career.nextRank }}</div>' +
-              '<div class="cep-time" role="progressbar" aria-label="Progress toward next rank" aria-valuemin="0" ' +
-                'ng-attr-aria-valuemax="{{ career.nextAt }}" ng-attr-aria-valuenow="{{ career.completed }}">' +
-                '<i ng-style="{width: (career.completed / career.nextAt * 100) + \'%\'}"></i></div>' +
-              '<div class="cep-sub">{{ fmt.int(career.completed) }} of {{ fmt.int(career.nextAt) }} deliveries</div></div>' +
-            '<div class="cep-sub" ng-if="!career.nextRank">Top rank</div>' +
-            '<div class="cep-sub" ng-repeat="r in career.ranks track by r.name" ng-if="r.perk">{{ r.name }} ({{ r.at }} deliveries): {{ fmt.text(r.perk) }}</div></div>' +
-          '<div class="cep-card cep-stats"><div>{{ fmt.int(career.completed) }}<span>delivered</span></div>' +
-            '<div>{{ fmt.int(career.ruined) }}<span>ruined</span></div>' +
-            '<div>{{ fmt.int(career.drivenKm || 0) }} km<span>driven</span></div></div>' +
-          // every kind of work: what to do, what it needs, whether you have it and what it earns (issue #123)
-          '<div class="cep-label" ng-if="career.work">Work types</div>' +
-          '<div class="cep-card" ng-repeat="w in career.work track by w.id">' +
-            '<div class="cep-keyval"><strong>{{ w.name }}</strong>' +
-              '<span class="cep-sub" ng-if="w.ready" style="color:var(--ok)">Available</span><span class="cep-sub" ng-if="!w.ready">Locked</span></div>' +
-            '<div class="cep-sub">{{ fmt.text(w.what) }}</div>' +
-            '<div class="cep-sub"><b>Needs:</b> {{ fmt.text(w.needs) }}</div>' +
-            '<div class="cep-sub" ng-if="!w.ready && w.missing" style="color:var(--tomato)">{{ fmt.text(w.missing) }}</div>' +
-            '<div class="cep-sub" ng-if="w.perHour">About {{ fmt.money(w.perHour) }} an hour</div>' +
-            '<div class="cep-sub" ng-if="w.exp">Experience: {{ w.exp.jobs }} jobs, +{{ fmt.pct(w.exp.rate) }} pay (max +{{ fmt.pct(w.exp.max) }})</div></div>' +
-          '<div class="cep-label">Cargo milestones</div>' +
-          '<div class="cep-card" ng-repeat="goal in career.cargo track by goal.id">' +
-            '<div class="cep-keyval"><strong>{{ goal.name }}</strong>' +
-              '<span class="cep-sub" ng-if="goal.complete" style="color:var(--ok)">Completed</span></div>' +
-            '<div class="cep-sub">{{ fmt.text(goal.detail) }}</div></div>' +
-          '<div class="cep-card" ng-if="career.trucking"><div class="cep-label">Freight</div>' +
-            '<div class="cep-name">{{ career.trucking.label }}</div>' +
-            '<div class="cep-sub" ng-if="career.trucking.van < career.trucking.vanGoal">Van hauls {{ career.trucking.van }} / {{ career.trucking.vanGoal }}  → box trucks</div>' +
-            '<div class="cep-pills" ng-if="career.trucking.van >= career.trucking.vanGoal"><span>{{ career.trucking.van }} van hauls</span><span>Box trucks unlocked</span></div>' +
-            '<div class="cep-sub" ng-if="career.trucking.rigid < career.trucking.rigidGoal">Rigid hauls {{ career.trucking.rigid }} / {{ career.trucking.rigidGoal }}  → semis</div>' +
-            '<div class="cep-pills" ng-if="career.trucking.rigid >= career.trucking.rigidGoal"><span>{{ career.trucking.rigid }} box truck hauls</span><span>Semis unlocked</span></div>' +
-            '<div class="cep-sub" ng-if="career.trucking.unlocked === \'semi\'">{{ career.trucking.semi }} tractor hauls</div></div>' +
+              '<span ng-if="career.reputation.freight.payFactor < 1" style="color:var(--tomato)"> Freight pay −{{ fmt.pct(1 - career.reputation.freight.payFactor) }}.</span></div></section>' +
+          '<section class="cep-card" aria-label="Career statistics"><h2 class="cep-label">Career statistics</h2>' +
+            '<div class="cep-stats"><div>{{ fmt.int(career.completed) }}<span>completed</span></div>' +
+              '<div>{{ fmt.int(career.ruined) }}<span>failed</span></div>' +
+              '<div>{{ fmt.int(career.drivenKm || 0) }} km<span>driven</span></div></div></section>' +
+          '<section class="cep-stack" aria-label="Cargo milestones" ng-if="career.cargo.length"><h2 class="cep-label">Cargo milestones</h2>' +
+            '<div class="cep-card" ng-repeat="goal in career.cargo track by goal.id">' +
+              '<div class="cep-keyval"><strong>{{ goal.name }}</strong>' +
+                '<span class="cep-sub" ng-if="goal.complete" style="color:var(--ok)">Completed</span><span class="cep-sub" ng-if="!goal.complete">Not yet</span></div>' +
+              '<div class="cep-sub">{{ fmt.text(goal.detail) }}</div></div></section>' +
+          '<section class="cep-card" aria-label="Speed cameras" ng-if="career.fines.count"><h2 class="cep-label">Speed cameras</h2>' +
+            '<div class="cep-keyval"><span>Fines</span><strong>{{ career.fines.count }} for {{ fmt.money(career.fines.paid) }}</strong></div></section>' +
         '</div></div>' +
 
       // finances: bounded ledger, liquid balance and wages still held at the company
@@ -1896,7 +1956,12 @@ angular.module('beamng.apps')
           '<div class="cep-sub">Unpaid preview.</div>' +
           '<button class="cep-btn ghost" ng-click="gdo(\'cancelParts\')">Discard</button></div>' +
         '<div class="cep-msg" ng-if="g.msg">{{ fmt.text(g.msg) }}</div>' +
-        '<div class="cep-subtabs" style="margin:0" ng-if="g.started && !g.preview && !g.parts" aria-label="Garage sections">' +
+         '<div class="cep-subtabs" style="margin:0" ng-if="currentApp.id === \'marketplace\' && g.started && !g.preview && !g.parts" aria-label="Marketplace sections">' +
+            '<button ng-class="{on: marketplaceView === \'used\'}" ng-click="openMarketplaceView(\'used\')">Used</button>' +
+            '<button ng-class="{on: marketplaceView === \'new\'}" ng-click="openMarketplaceView(\'new\')">New</button>' +
+            '<button ng-class="{on: marketplaceView === \'trailers\'}" ng-click="openMarketplaceView(\'trailers\')">Trailers</button>' +
+            '<button ng-class="{on: marketplaceView === \'coop\'}" ng-click="openMarketplaceView(\'coop\')">Co-op</button></div>' +
+          '<div class="cep-subtabs" style="margin:0" ng-if="currentApp.id !== \'marketplace\' && currentApp.id !== \'tuning\' && g.started && !g.preview && !g.parts" aria-label="Garage sections">' +
           '<button ng-class="{on: gview === \'home\'}" ng-click="goHome()">My car</button>' +
           '<button ng-class="{on: gview === \'fleet\'}" ng-click="openFleet()">My cars</button>' +
           '<button ng-class="{on: gview === \'cars\'}" ng-click="openCars()">Used cars</button>' +
@@ -2034,7 +2099,32 @@ angular.module('beamng.apps')
             '<button class="cep-sm ghost" ng-click="gdo(\'sell\', p.part)">Sell {{ fmt.money(p.price) }}</button></div>' +
           '<button class="cep-sm ghost" ng-click="gdo(\'bring\')" ng-if="g.own">Respawn car</button>' +
         '</div>' +
-        '<div ng-if="g.parts" class="cep-scroll">' +
+          '<div ng-if="gview === \'tuning\' && g && !g.parts" class="cep-scroll" aria-label="Tuning unavailable">' +
+            '<div class="cep-market-mast"><div><b>Your build. Your way.</b><small>Compatible parts, fitted from your phone.</small></div></div>' +
+            '<div class="cep-card"><div class="cep-name">{{ g.car || "Your career car" }}</div><p class="cep-sub" role="status">{{ g.msg || "Sit in your own career car to choose its parts. Finish any active work first." }}</p></div></div>' +
+          '<div class="cep-actionbar" ng-if="gview === \'tuning\' && g && !g.parts"><button class="cep-btn go" ng-click="gdo(\'phoneParts\')">Choose parts</button></div>' +
+          '<div ng-if="g.parts && g.parts.phone" class="cep-scroll" aria-label="Phone tuning slots">' +
+            '<div class="cep-market-mast"><div><b>Build your car</b><small>Choose parts · review the total · fit when ready</small></div><span class="cep-market-mark">Tuning</span></div>' +
+            '<div class="cep-card" ng-if="g.parts.owed"><div class="cep-label">Existing repair bill</div><div class="cep-sub">{{ fmt.money(g.parts.owed) }} stays separate from this parts order.</div></div>' +
+            '<div class="cep-msg" role="status" ng-if="g.parts.error">{{ g.parts.error }}</div>' +
+            '<div class="cep-sub" role="status" ng-if="g.parts.waiting">Applying preview… Your wallet is unchanged.</div>' +
+            '<input class="cep-input" ng-if="g.parts.slots.length" aria-label="Find compatible parts" placeholder="Search engine, wheels, suspension…" ng-model="tuningSearch">' +
+            '<details class="cep-tune-slot" ng-if="g.parts.items.length"><summary class="cep-tune-head"><b>Changes to fit</b><span>{{ fmt.money(g.parts.cost) }}</span></summary>' +
+              '<div class="cep-sub" ng-repeat="p in g.parts.items track by p.part">{{ p.name }} · {{ p.keep ? "Keep as spare" : (p.buy ? "Buy" : "Fit owned") }}<b ng-if="p.cost"> · {{ fmt.money(p.cost) }}</b></div></details>' +
+            '<div class="cep-sub" ng-if="g.parts.slots && !g.parts.slots.length">No configurable parts for this car.</div>' +
+            '<div class="cep-sub" ng-if="tuningSearch && !(g.parts.slots | filter:tuningSearch).length">No matching parts. Try a slot or part name.</div>' +
+            '<details class="cep-tune-slot" ng-repeat="slot in g.parts.slots | filter:tuningSearch track by slot.path">' +
+              '<summary class="cep-tune-head"><div><b>{{ slot.title }}</b><div class="cep-tune-installed">{{ slot.installed ? slot.installed.name : "Empty" }}</div></div>' +
+                '<span class="cep-market-mark" ng-if="slot.options.length">{{ slot.options.length }} options +</span></summary>' +
+              '<div class="cep-tune-options">' +
+                '<button class="cep-tune-option" ng-repeat="option in slot.options track by option.part" ' +
+                  'ng-disabled="g.parts.waiting || g.parts.blocked" ng-click="gdo(\'setPhonePart\', slot.path, option.part)">' +
+                  '<span>{{ option.name }}</span><small>{{ option.owned ? "Owned" : fmt.money(option.price) }}</small></button>' +
+                '<button class="cep-tune-option" ng-if="slot.canEmpty && slot.installed" ng-disabled="g.parts.waiting || g.parts.blocked" ng-click="gdo(\'setPhonePart\', slot.path, \'\')">' +
+                  '<span>Remove {{ slot.installed.name }}</span><small>Keep as spare</small></button></div>' +
+            '</details>' +
+          '</div>' +
+          '<div ng-if="g.parts && !g.parts.phone" class="cep-scroll">' +
           '<div class="cep-label">Parts checkout</div>' +
           '<div class="cep-sub">Confirm before driving or changes are dropped.</div>' +
           '<div class="cep-sub" ng-if="g.parts.owed">Repairs owed: {{ fmt.money(g.parts.owed) }}. New parts come fixed, the rest stays damaged.</div>' +
@@ -2050,9 +2140,8 @@ angular.module('beamng.apps')
         '<div ng-if="g.parts" class="cep-actionbar" aria-label="Parts checkout actions">' +
           '<div class="cep-label" ng-if="g.parts.items">Total {{ fmt.money(g.parts.cost) }}</div>' +
           '<button class="cep-btn go" ng-disabled="!g.parts.canBuy" ng-click="gdo(\'buyParts\', g.parts.revision)">' +
-            '{{ g.parts.cost > 0 ? "Buy all for " + fmt.money(g.parts.cost) : "Keep changes" }}</button>' +
+            '{{ g.parts.cost > 0 ? "Fit parts · " + fmt.money(g.parts.cost) : "Fit changes" }}</button>' +
           '<button class="cep-btn ghost" ng-click="gdo(\'cancelParts\')">Discard</button>' +
-          '<button class="cep-sm ghost" ng-if="!g.parts.blocked" ng-click="gdo(\'openParts\')">Back to parts</button>' +
         '</div>' +
         '<div ng-if="g.fleet && gview === \'fleet\' && !g.preview && !g.parts" class="cep-scroll">' +
           '<button class="cep-sm ghost" ng-click="goHome()">‹ Back</button>' +
@@ -2077,7 +2166,7 @@ angular.module('beamng.apps')
               '<button class="cep-sm ghost" ng-if="v.driver" ng-click="gdo(\'releaseDriver\', v.id)">Release driver</button></div>' +
           '</div></div>' +
         // your trailers (the pool you share with hired drivers): spots at home, take out / park, the shops
-        '<div ng-if="g && g.started && gview === \'trailers\' && !g.parts" class="cep-scroll">' +
+         '<div ng-if="g && g.started && gview === \'trailers\' && marketplaceView !== \'coop\' && !g.parts" class="cep-scroll">' +
           '<div class="cep-sub" ng-if="!tp">Loading…</div>' + cargoEarthDebtWarn +
           '<div class="cep-msg" ng-if="tp.msg">{{ fmt.text(tp.msg) }}</div>' +
           '<div class="cep-card" ng-if="tp && !tp.none"><div class="cep-label">Trailer spots</div>' +
@@ -2122,9 +2211,25 @@ angular.module('beamng.apps')
               '<span ng-if="n.payload">{{ fmt.kg(n.payload) }}</span></div>' +
             '<div class="cep-sub" ng-if="n.carries">{{ n.carries }}</div>' +
             '<button class="cep-sm go" style="margin-top:6px" ng-disabled="!n.can" ng-click="tdo(\'buyNew\', n.id)">Buy new</button></div>' +
-        '</div>' +
-        // new-car dealerships at real places: browse anywhere, buy on the lot (cargoEarth/dealers)
-        '<div ng-if="g && g.started && gview === \'new\' && !g.parts && !g.preview" class="cep-scroll cep-market-list" aria-label="New cars">' +
+         '</div>' +
+         '<div ng-if="g && g.started && marketplaceView === \'coop\' && !g.parts && !g.preview" class="cep-scroll cep-market-list" aria-label="Co-op vehicle listings">' +
+           '<div class="cep-sub" role="status" ng-if="!s.coop || s.coop.status !== \'active\'">Co-op listings need an active server connection.</div>' +
+           '<div class="cep-sub" ng-if="s.coop.status === \'active\' && (!s.coop.market.listings || !s.coop.market.listings.length)">No co-op vehicles listed right now.</div>' +
+            '<div class="cep-card" ng-repeat="l in s.coop.market.listings track by l.listingId">' +
+              '<div class="cep-thumb cep-market-photo" role="img" aria-label="{{ l.summary.name || l.summary.model }}">' +
+                '<i ng-if="l.info.preview" ng-style="carPic(l)"></i></div>' +
+             '<div class="cep-keyval"><strong style="white-space:normal">{{ l.summary.name || l.summary.model }}</strong><strong style="white-space:nowrap">{{ fmt.money(l.summary.price) }}</strong></div>' +
+             '<div class="cep-sub">Listed by {{ l.ownerName }}</div>' +
+             '<div class="cep-pills"><span>{{ fmt.int(l.summary.km) }} km</span><span>Condition {{ fmt.cond(l.summary.condition) }}</span>' +
+               '<span ng-repeat="(key, value) in l.summary.specs">{{ key }} · {{ value }}</span></div>' +
+             '<div class="cep-sub" ng-if="l.summary.defects && l.summary.defects.length">Defects: {{ l.summary.defects.join(", ") }}</div>' +
+             '<div class="cep-sub" ng-if="l.pending || l.state === \'reserved\'">Purchase pending.</div>' +
+             '<div class="cep-sub" ng-if="l.expiresAt && marketListingExpired(l)">Listing expired.</div>' +
+             '<button class="cep-sm go" ng-disabled="l.state !== \'open\' || l.pending || marketListingExpired(l) || s.coop.status !== \'active\'" ' +
+               'ng-click="reserveMarketListing(l)">Buy through co-op</button></div>' +
+         '</div>' +
+         // new-car dealerships at real places: browse anywhere, buy on the lot (cargoEarth/dealers)
+         '<div ng-if="g && g.started && gview === \'new\' && marketplaceView !== \'coop\' && !g.parts && !g.preview" class="cep-scroll cep-market-list" aria-label="New cars">' +
           '<div class="cep-row"><button class="cep-sm ghost" ng-click="goHome()">‹ Back</button></div>' +
           '<div class="cep-sub" ng-if="!nc.loaded">Loading dealers…</div>' +
           '<div class="cep-sub" ng-if="nc.loaded && nc.d.noPos">No position yet.</div>' +
@@ -2193,7 +2298,8 @@ angular.module('beamng.apps')
               '<div class="cep-sub" ng-if="n.carries">{{ n.carries }}</div>' +
               '<button class="cep-sm go" style="margin-top:6px" ng-disabled="!n.can" ng-click="tdo(\'buyNew\', n.id)">Buy new</button></div></div>' +
         '</div>' +
-        '<div ng-if="g && g.started && gview === \'cars\' && !g.parts" class="cep-scroll cep-market-list">' +
+         '<div ng-if="g && g.started && gview === \'cars\' && marketplaceView !== \'coop\' && !g.parts" class="cep-scroll cep-market-list" aria-label="Marketplace feed">' +
+           '<div class="cep-market-mast"><div><b>Cars for sale</b><small>Local listings · choose a car to see the details</small></div><span class="cep-market-mark">Marketplace</span></div>' +
           // the car being looked at stays on top of the list, so the next one is a tap away
           '<div class="cep-card" ng-if="g.preview"><div class="cep-label">Looking at</div>' +
             '<div class="cep-keyval"><strong style="white-space:normal">{{ g.preview.name }}</strong><strong style="white-space:nowrap">{{ fmt.money(g.preview.price - (g.preview.tradeIn || 0)) }}</strong></div>' +
@@ -2203,8 +2309,8 @@ angular.module('beamng.apps')
             '<div class="cep-sub" ng-if="g.preview.error">{{ g.preview.error }}</div>' +
           '</div>' +
 
-          '<div class="cep-row"><button class="cep-sm ghost" ng-click="goHome()">‹ Back</button>' +
-            '<input class="cep-input" placeholder="Find a car" aria-label="Find a car" ng-model="cf.text">' +
+          '<div class="cep-row"><button class="cep-sm ghost" ng-if="!phonePanel()" ng-click="goHome()">‹ Back</button>' +
+             '<input class="cep-input" placeholder="Find a car" aria-label="Find a car" ng-model="cf.text">' +
             '<button class="cep-sm" ng-click="loadCars()">Search</button></div>' +
           '<label class="cep-sub" ng-if="market.tradeIn > 0 && !g.preview"><input type="checkbox" ng-model="purchase.keep" ng-disabled="market.full"> Keep my car (goes home)</label>' +
           '<div class="cep-sub" ng-if="market.tradeIn > 0 && !g.preview && market.full">No free spot: trade-in only.</div>' +
@@ -2212,7 +2318,8 @@ angular.module('beamng.apps')
           cargoEarthDebtWarn +
           '<div class="cep-sub" ng-if="g.preview">Back to your car first.</div>' +
           // filters: tap to pick (no typing needed); counts follow the other filters
-          '<div class="cep-chips" role="group" aria-label="Vehicle type">' +
+           '<details class="cep-market-filters" aria-label="Listing filters"><summary>Filter &amp; sort · {{ shownCars().length }} listings</summary>' +
+           '<div class="cep-chips" role="group" aria-label="Vehicle type">' +
             '<button class="cep-chip" ng-class="{on: !cf.kind}" ng-click="cf.kind = null">All {{ carCount(null) }}</button>' +
             '<button class="cep-chip" ng-repeat="k in market.kinds track by k.id" ng-class="{on: cf.kind === k.id}" ' +
               'ng-click="cf.kind = (cf.kind === k.id ? null : k.id)">{{ k.name }} {{ carCount(k.id) }}</button></div>' +
@@ -2223,16 +2330,16 @@ angular.module('beamng.apps')
             '<button class="cep-chip" ng-class="{on: cf.sort === \'km\'}" ng-click="cf.sort = \'km\'">Fewest km</button>' +
             '<button class="cep-chip" ng-class="{on: cf.sort === \'cond\'}" ng-click="cf.sort = \'cond\'">Best condition</button>' +
             '<button class="cep-chip" ng-class="{on: cf.sort === \'name\'}" ng-click="cf.sort = \'name\'">A–Z</button></div>' +
-          '<div class="cep-sub" ng-if="!cars.length">None found.</div>' +
-          '<div class="cep-sub" ng-if="cars.length && !shownCars().length">No car fits these filters. ' +
-            '<button class="cep-chip" ng-click="cf.kind = null; cf.afford = false; cf.brand = null">Show all</button></div>' +
           // brands with more than one, then the cars as a grid of pictures: a tapped one opens its details (Jan)
           '<div class="cep-chips" role="group" aria-label="Brand" ng-if="usedBrands().length > 1">' +
             '<button class="cep-chip" ng-class="{on: !cf.brand}" ng-click="cf.brand = null; cf.detail = null">All brands</button>' +
             '<button class="cep-chip" ng-repeat="b in usedBrands() track by b" ng-class="{on: cf.brand === b}" ' +
-              'ng-click="cf.brand = (cf.brand === b ? null : b); cf.detail = null">{{ b }}</button></div>' +
-          '<div class="cep-newgrid" ng-if="shownCars().length">' +
-            '<button class="cep-newtile" ng-repeat-start="c in shownCars() track by c.id" ng-class="{on: cf.detail === c.id}" ' +
+              'ng-click="cf.brand = (cf.brand === b ? null : b); cf.detail = null">{{ b }}</button></div></details>' +
+           '<div class="cep-sub" ng-if="!cars.length">None found.</div>' +
+           '<div class="cep-sub" ng-if="cars.length && !shownCars().length">No car fits these filters. ' +
+             '<button class="cep-chip" ng-click="cf.kind = null; cf.afford = false; cf.brand = null">Show all</button></div>' +
+           '<div class="cep-market-feed" ng-if="shownCars().length">' +
+             '<button class="cep-market-post" ng-repeat-start="c in shownCars() track by c.id" ng-class="{on: cf.detail === c.id}" ' +
               'ng-click="cf.detail = (cf.detail === c.id ? null : c.id)" aria-label="{{ c.name }}">' +
               '<span class="cep-thumb" role="img"><i ng-if="c.info.preview" ng-style="carPic(c)"></i></span>' +
               '<small ng-if="brandLine(c)">{{ brandLine(c) }}</small><b>{{ c.name }}</b><span>{{ fmt.money(carPrice(c)) }}</span>' +
@@ -2270,7 +2377,7 @@ angular.module('beamng.apps')
         '</div>' +
         '<div class="cep-actionbar" aria-label="Garage car actions" ng-if="g.started && gview === \'home\' && !g.preview && !g.parts">' +
           '<button class="cep-btn" ng-if="g.car && !g.own" ng-click="gdo(\'bring\')">Bring my car</button>' +
-          '<div class="cep-row" ng-if="g.own"><button class="cep-btn" ng-if="!g.loaner" ng-click="gdo(\'openParts\')">Parts shop</button>' +
+           '<div class="cep-row" ng-if="g.own"><button class="cep-btn" ng-if="!g.loaner" ng-click="gdo(\'phoneParts\')">Tune in phone</button>' +
             '<button class="cep-btn go" ng-disabled="!(g.repair > 0 || (g.fix && g.fix.full)) || (g.fix && g.fix.full && g.fix.full.away)" ng-click="gdo(\'repair\')">{{ g.repair > 0 ? (g.fix && g.fix.drivable ? "Full repair" : (g.repairInsured ? "Repair with insurance" : "Repair")) + ": " + fmt.money(g.repairInsured ? g.repairCost - g.repairInsured : g.repair) + (g.fix && g.fix.full ? " · " + fmt.mins(g.fix.full.min) : "") : (g.fix && g.fix.full ? "Repair: " + fmt.money(g.fix.full.cost) + " · " + fmt.mins(g.fix.full.min) : "No damage") }}</button></div>' +
           '<button class="cep-sm ghost" ng-if="g.own && g.repairInsured" style="width:100%;margin-top:6px" title="No claim, rate stays" ng-disabled="g.fix && g.fix.full && g.fix.full.away" ng-click="gdo(\'repairOwn\')">Pay it all yourself · {{ fmt.money(g.repairCost) }}</button>' +
           '<div class="cep-fix-acts" ng-if="g.own && g.fix && (g.fix.rows.length || g.fix.trailer || (g.fix.spareUsed && g.fix.spareWhere) || (g.fix.tow && g.fix.tow.list.length))" aria-label="Fixes">' +
@@ -2295,10 +2402,34 @@ angular.module('beamng.apps')
           '<div class="cep-sub" ng-if="g.preview.here === false">{{ g.preview.deliveryOnly ? "Delivery only." : "Buy it at the seller." }}</div>' +
           '<div class="cep-row"><button class="cep-sm ghost" ng-if="gview === \'home\'" ng-click="openCars()">Other cars</button>' +
             '<button class="cep-sm ghost" ng-if="gview === \'cars\'" ng-click="goHome()">Details</button>' +
-            '<button class="cep-sm ghost" ng-disabled="!g.preview.ready" ng-click="gdo(\'previewParts\')">Parts</button>' +
             '<button class="cep-sm ghost" ng-click="gdo(\'back\')">Back to my car</button></div></div>' +
       '</div>' +
 
+      '<div class="cep-body" ng-if="panel === \'environment\'">' +
+        '<button class="cep-sm ghost" ng-click="openPanel(\'settings\', null, true)">Back to Settings</button>' +
+        '<div class="cep-scroll"><div class="cep-stack">' +
+          '<h2 class="cep-label">Environment</h2>' +
+          '<div class="cep-sub">Cosmetic effects: no collisions, grip, ice or road changes. Snow is personal; multiplayer traffic uses the shared server stream. Off again when you leave the map.</div>' +
+          '<div class="cep-card" role="alert" ng-if="pageErrors.env">{{ pageErrors.env }}<button class="cep-sm ghost" ng-click="openPanel(\'environment\', null, true)">Retry</button></div>' +
+          '<div class="cep-sub" role="status" ng-if="!env && !pageErrors.env">Loading environment…</div>' +
+          '<section class="cep-stack" aria-label="Snow precipitation" ng-if="env">' +
+            '<h2 class="cep-label">Snow precipitation</h2>' +
+            '<div class="cep-sub" ng-if="!env.snowAvailable">Install Snow Anywhere separately to use precipitation.</div>' +
+            '<div class="cep-sub">Turn its native controller off in solo first. Cargo uses only the snowfall component, not winter road physics.</div>' +
+            '<div class="cep-chips" role="group" aria-label="Snow intensity">' +
+              '<button class="cep-sm ghost" ng-repeat="mode in [\'off\', \'light\', \'heavy\']" ng-disabled="mode !== \'off\' && !env.snowAvailable" aria-pressed="{{ env.snow === mode }}" ng-click="environmentDo(\'snow\', mode)">{{ mode === "off" ? "Off" : (mode === "light" ? "Light" : "Heavy") }}</button></div>' +
+            '<div class="cep-sub" role="status" ng-if="env.snowError">{{ env.snowError }}</div></section>' +
+          '<section class="cep-stack" aria-label="Local ghost traffic" ng-if="env">' +
+            '<h2 class="cep-label">Ghost traffic</h2>' +
+            '<div class="cep-sub" ng-if="!env.trafficAvailable">Install Ghost Traffic 1.7 separately.</div>' +
+            '<div class="cep-sub">Prepare its cached shapes in solo, then switch its native controller off before joining multiplayer.</div>' +
+            '<div class="cep-chips" role="group" aria-label="Ghost traffic mode">' +
+              '<button class="cep-sm ghost" aria-pressed="{{ !env.traffic }}" ng-click="environmentDo(\'traffic\', false)">Off</button>' +
+              '<button class="cep-sm ghost" ng-disabled="!env.trafficAvailable" aria-pressed="{{ env.traffic }}" ng-click="environmentDo(\'traffic\', true)">On</button></div>' +
+            '<div class="cep-keyval"><span>Status</span><b>{{ !env.traffic ? "Off" : (env.trafficSync === "source" ? "Shared source" : (env.trafficSync === "follower" ? "Shared follower" : (env.trafficSync === "waiting" ? "Waiting for traffic server" : "Solo"))) }}</b></div>' +
+            '<div class="cep-sub">{{ env.ghosts }} / {{ env.limit }} visuals within {{ env.radius }} m. One shared zone around the source player in multiplayer; distant players see no independent replacement. Matching cached models and an updated server are required.</div>' +
+            '<div class="cep-sub" role="status" ng-if="env.trafficError">{{ env.trafficError }}</div></section>' +
+        '</div></div></div>' +
       // settings
       '<div class="cep-body" ng-if="panel === \'settings\'">' +
         '<div class="cep-center" ng-if="st.reviewingParts">' +
@@ -2324,6 +2455,7 @@ angular.module('beamng.apps')
         "<div class=\"cep-sub\" role=\"status\" ng-if=\"st.rangeError\">{{ st.rangeError }}</div><div class=\"cep-sub\" role=\"status\" ng-if=\"st.rangeSaved\">Saved.</div>" +
         "</div></div>" +
         "<div class=\"cep-stack\" ng-if=\"!jobsSettingsOpen\"><button class=\"cep-btn ghost\" ng-click=\"openJobsSettings()\">Jobs settings</button>" +
+        '<button class="cep-btn ghost" ng-click="openPanel(\'environment\', null, true)">Environment</button>' +
         "<div class=\"cep-sub\" ng-if=\"st.paused\">Load a career first.</div><div class=\"cep-stack\" ng-if=\"!st.paused\">" +
         '<div class="cep-li" ng-if="st.cameras" ng-click="!st.cameras.paused && sdo(\'cameras\', !st.cameras.on)">' +
           '<div><div class="cep-name">Speed cameras</div><small>{{ st.cameras.paused ? "Temporarily paused: no downloads, fines or lost stars" : (!st.cameras.on ? "Off: no fines, no stars lost" : ' +
@@ -2435,7 +2567,14 @@ angular.module('beamng.apps')
         '<span><span class="cep-limit" ng-if="s.limit" ng-class="{over: s.limit.over}">{{ s.limit.sign }}</span>' +
         '{{ s.online ? "● online" : "" }} {{ fmt.money(s.money) }} ▴</span></div>' +
       '<div class="cep" ng-class="[{dark: dark, still: ease.still, land: land}, \'t-\' + (textSize || \'normal\')]" ng-if="ready && !min && !menuOnly">' +
-      '<div class="cep-screen">' +
+      '<div class="cep-screen" style="position:relative">' +
+      '<section class="cep-app-home" ng-if="launcher" aria-label="Phone home">' +
+        '<header class="cep-app-heading"><div class="cep-app-topline"><small>CARGO EARTH</small><span class="cep-app-clock">{{ s.clock }}</span></div><h2>Your day.<br>Your drive.</h2><p>{{ s.coop.status === "active" ? "Crew connected" : "Personal career" }} · {{ fmt.money(s.money) }}</p></header>' +
+        '<div class="cep-app-section">On your phone</div>' +
+        '<div class="cep-app-grid"><button type="button" class="cep-app-icon" ng-repeat="app in phoneApps" ng-click="openApp(app.id)">' +
+          appLogoHTML('app') + '<span>{{ app.label }}</span></button></div>' +
+        '<nav class="cep-app-dock" aria-label="Quick apps"><button type="button" ng-repeat="app in phoneApps" ng-if="app.id === \'work\' || app.id === \'navigation\' || app.id === \'radio\'" ng-click="openApp(app.id)">' + appLogoHTML('app') + '{{ app.label }}</button></nav>' +
+      '</section>' +
       '<div class="cep-dim" ng-if="brightNow() < 100" ng-style="{opacity: (100 - brightNow()) / 100}"></div>' +
       // play time passing for a fix (cargoEarth/repairs): the game fades the screen, the phone says what happened
       '<div class="cep-skip" role="status" ng-if="s.timeSkip"><b>{{ s.timeSkip.title }}</b><span>{{ s.timeSkip.text }}</span></div>' +
@@ -2453,6 +2592,13 @@ angular.module('beamng.apps')
         '<strong class="cep-bal">{{ fmt.money(s.money) }}</strong>' +
         '<i class="cep-on" ng-if="s.online" title="Online"></i>' +
         '<button class="cep-min" title="Fold the phone" ng-if="!dash" ng-click="fold(true)">–</button></span></div>' +
+      '<div class="cep-app-header" ng-if="currentApp"><button type="button" aria-label="All apps" ng-click="showApps()">‹ Apps</button>' + appLogoHTML('currentApp') + '<strong>{{ currentApp.label }}</strong><small ng-if="currentApp.id === \'taxi\' || currentApp.id === \'delivery\' || currentApp.id === \'bus\' || currentApp.id === \'trucking\'">{{ s.canSwitch ? "Ready" : "Current work active" }}</small></div>' +
+      '<nav class="cep-subtabs" ng-if="currentApp.id === \'bus\' && s.bus && !s.bus.shift && !s.bus.line" aria-label="Bus app navigation">' +
+        '<button type="button" ng-class="{on: busAppView === \'routes\'}" ng-disabled="!s.canSwitch || !!s.bus.selected" ng-click="setBusAppView(\'routes\')">City routes</button>' +
+        '<button type="button" ng-class="{on: busAppView === \'coaches\'}" ng-disabled="!s.canSwitch || !!s.bus.selected" ng-click="setBusAppView(\'coaches\')">Coach trips</button></nav>' +
+      '<nav class="cep-subtabs" ng-if="currentApp.id === \'trucking\'" aria-label="Trucking app navigation">' +
+        '<button type="button" ng-class="{on: truckingAppView === \'nearby\'}" ng-click="setTruckingAppView(\'nearby\')">Nearby freight</button>' +
+        '<button type="button" ng-class="{on: truckingAppView === \'company\'}" ng-click="setTruckingAppView(\'company\')">Company work</button></nav>' +
       '<button class="cep-live" ng-if="showLiveShortcut()" ng-click="openLiveWork()">' +
         '<i class="cep-dot-live"></i><span><strong>{{ liveTitle() }}</strong><small>{{ liveDetail() }}</small></span>' +
         '<em class="cep-live-left" ng-if="liveLeft()"><strong>{{ liveLeft().dist }}</strong><small ng-if="liveLeft().time">{{ liveLeft().time }}</small></em>' +
@@ -2522,7 +2668,7 @@ angular.module('beamng.apps')
           '<div class="cep-sub" ng-if="s.bus.shift.error" style="color:var(--tomato)">{{ s.bus.shift.error }}</div>' +
         '</div>' +
         // city lines or intercity coaches (cargoEarth/coach): the same lent bus, doors and comfort
-        '<div class="cep-subtabs" role="radiogroup" aria-label="Bus work" ng-if="!s.bus.shift && !s.bus.line">' +
+        '<div class="cep-subtabs" role="radiogroup" aria-label="Bus work" ng-if="!s.bus.shift && !s.bus.line && currentApp.id !== \'bus\'">' +
           '<button role="radio" aria-checked="{{ s.bus.kind !== \'coach\' }}" ng-class="{on: s.bus.kind !== \'coach\'}" ng-disabled="s.bus.selected" ' +
             'ng-click="act(\'busKind\', \'lines\')">City lines</button>' +
           '<button role="radio" aria-checked="{{ s.bus.kind === \'coach\' }}" ng-class="{on: s.bus.kind === \'coach\'}" ng-disabled="s.bus.selected" ' +
@@ -2609,6 +2755,14 @@ angular.module('beamng.apps')
       '<div class="cep-pane">' +
       '<div class="cep-card cep-coop" ng-if="s.coop">' +
         '<div class="cep-label">Co-op shared board</div>' +
+        '<div class="cep-card" ng-if="s.coop.sharedJob">' +
+          '<div><b>{{ s.coop.sharedJob.title }}</b> <small>{{ s.coop.sharedJob.localRole }}</small></div>' +
+          '<div class="cep-sub">{{ s.coop.sharedJob.stageLabel }} · {{ s.coop.sharedJob.nextAction }}</div>' +
+          '<div class="cep-sub">Crew: <span ng-repeat="m in s.coop.sharedJob.crew track by m.key">{{ m.name }} ({{ m.role }}, {{ m.status }}){{ $last ? "" : ", " }}</span></div>' +
+          '<div class="cep-sub" ng-if="s.coop.sharedJob.status === \'terminal\'">Finished: {{ s.coop.sharedJob.outcome }}</div>' +
+        '</div>' +
+        '<div class="cep-sub" ng-if="s.coop.pendingShared">Connecting to shared job…</div>' +
+        '<div class="cep-sub" ng-if="s.coop.status === \'unavailable\' && s.coop.pendingShared">Shared job connection unavailable.</div>' +
         '<div class="cep-sub" ng-if="s.coop.status === \'active\'">Online: ' +
           '<span ng-repeat="p in s.coop.online track by p.key">{{ p.name }}{{ $last ? "" : ", " }}</span></div>' +
         '<div class="cep-sub" ng-if="s.coop.status === \'unavailable\'">Co-op server unavailable - shared jobs need the Cargo Earth Co-op plugin on the server.</div>' +
@@ -3061,6 +3215,7 @@ angular.module('beamng.apps')
         '<span ng-if="s.insured" title="Your car is insured">🛡 Insured</span>' +
         '<span ng-if="s.repair > 0" style="color:var(--warn)">Damage {{ fmt.money(s.repair) }}</span></div>' +
       '<nav class="cep-tabs" aria-label="Phone sections">' +
+        '<button ng-click="showApps()" aria-label="Phone home"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Home</button>' +
         '<button ng-class="{on: tab === \'orders\' && !panel}" ng-attr-aria-current="{{ tab === \'orders\' && !panel ? \'page\' : undefined }}" ng-click="setTab(\'orders\')">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M8 6V3h8v3M3 11h18M10 11v3h4v-3"/></svg>Work</button>' +
         '<button ng-class="{on: tab === \'map\' && !panel}" ng-attr-aria-current="{{ tab === \'map\' && !panel ? \'page\' : undefined }}" ng-click="setTab(\'map\')">' +
@@ -3325,6 +3480,87 @@ angular.module('beamng.apps')
       // The "Cargo Earth: Menu" app (<cargo-earth-phone mode="menu">): no phone, only the Menu window, opened from either
       // phone. It is its own UI app so the Menu works with the floating phone, the dash phone, or both.
       scope.menuOnly = !!(element && element.attr && element.attr('mode') === 'menu')
+      scope.launcher = !scope.dash && !scope.menuOnly
+      scope.phoneApps = [
+        {id: 'work', label: 'My work', icon: 'M8 6V3h8v3M3 6h18v14H3zM3 11l9 3 9-3M10 13v3h4v-3', color: '#ac492a'},
+        {id: 'navigation', label: 'Navigation', icon: 'M4 20l5-16 11 5-16 11zM9 4l3 8 8-3M12 12l-8 8', color: '#236e80'},
+        {id: 'bank', label: 'Bank', icon: 'M3 9l9-6 9 6H3zM5 12v6M10 12v6M14 12v6M19 12v6M3 21h18', color: '#327345'},
+        {id: 'progress', label: 'Progress', icon: 'M3 21h18M5 17v-4h3v4M11 17V9h3v8M17 17V5h3v12M4 8l5-4 4 2 6-4', color: '#9a4c24'},
+        {id: 'radio', label: 'Radio', icon: 'M4 8l15-5M3 8h18v13H3zM6 12h5v5H6zM15 12h3M15 16h3M7 5l1 3', color: '#a33c64'},
+        {id: 'taxi', label: 'Taxi', icon: 'M9 7V4h6v3M4 13l2-6h12l2 6M3 13h18v6H3zM5 19v2M19 19v2M6 16h2M16 16h2M9 10h2M13 10h2', color: '#866014'},
+        {id: 'delivery', label: 'Delivery', icon: 'M3 7l9-4 9 4v11l-9 4-9-4V7zM3 7l9 4 9-4M12 11v11M8 5l9 4v5', color: '#b25327'},
+        {id: 'bus', label: 'Bus', icon: 'M6 3h12l2 3v13H4V6l2-3zM4 12h16M8 3v9M16 3v9M7 16h1M16 16h1M6 19v2M18 19v2', color: '#237176'},
+        {id: 'trucking', label: 'Trucking', icon: 'M2 5h12v12H2zM14 9h4l4 4v4h-8M17 9v5h5M4 17v3h4v-3M16 17v3h4v-3', color: '#535f91'},
+        {id: 'garage', label: 'Garage', icon: 'M3 21V8l9-5 9 5v13M7 21V11h10v10M7 15h10M7 18h10', color: '#53616c'},
+        {id: 'marketplace', label: 'Marketplace', icon: 'M3 9l2-5h14l2 5M3 9v3h4V9M7 9v3h5V9M12 9v3h5V9M17 9v3h4V9M5 12v9h14v-9M9 21v-6h6v6', color: '#286bac'},
+        {id: 'tuning', label: 'Tuning', icon: 'M14 4a6 6 0 0 0-7 7L3 15v5h5l5-5a6 6 0 0 0 7-7l-4 4-4-4 4-4z', color: '#75549e'},
+        {id: 'companies', label: 'Companies', icon: 'M3 21h18M5 21V7l7-4v18M12 10h7v11M8 8v1M8 12v1M8 16v1M15 13h1M15 17h1', color: '#876044'},
+        {id: 'settings', label: 'Settings', icon: 'M3 6h5M12 6h9M3 12h10M17 12h4M3 18h3M10 18h11M8 3h4v6H8zM13 9h4v6h-4zM6 15h4v6H6z', color: '#596572'}
+      ]
+      scope.marketplaceView = 'used'
+      scope.busAppView = 'routes'
+      scope.truckingAppView = 'nearby'
+      scope.setBusAppView = function (view) {
+        if (scope.currentApp && scope.currentApp.id !== 'bus') return
+        if (view !== 'routes' && view !== 'coaches') return
+        scope.busAppView = view
+        scope.act('busKind', view === 'coaches' ? 'coach' : 'lines')
+      }
+      scope.setTruckingAppView = function (view) {
+        if (!scope.currentApp || scope.currentApp.id !== 'trucking') return
+        if (view === 'company') {
+          scope.truckingAppView = view
+          scope.openPanel('companies', null, true)
+        } else if (view === 'nearby') {
+          scope.truckingAppView = view
+          if (scope.panel === 'companies') scope.closePanel()
+          scope.setTab('orders')
+        }
+      }
+      scope.openMarketplaceView = function (view) {
+        if (scope.currentApp && scope.currentApp.id !== 'marketplace') return
+        if (view === 'used') { scope.marketplaceView = view; scope.openCars() }
+        else if (view === 'new') { scope.marketplaceView = view; scope.openNew() }
+        else if (view === 'trailers') { scope.marketplaceView = view; scope.openTrailers() }
+        else if (view === 'coop') scope.marketplaceView = view
+      }
+      scope.marketListingExpired = function (listing) {
+        return !listing || typeof listing.expiresAt !== 'number' || listing.expiresAt <= Date.now() / 1000
+      }
+      scope.reserveMarketListing = function (listing) {
+        if (!listing || listing.state !== 'open' || listing.pending || scope.marketListingExpired(listing)
+          || !scope.s || !scope.s.coop || scope.s.coop.status !== 'active') return
+        var id = String(listing.listingId || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 48)
+        if (!id) return
+        scope.act('coopMarketReserve', { listingId: listing.listingId, listingRev: listing.rev,
+          txId: 'market_' + Date.now() + '_' + id })
+      }
+      scope.phonePanel = function () {
+        return !scope.menuOnly && !!scope.panel && !!scope.currentApp
+      }
+      scope.showApps = function () {
+        scope.closePanel()
+        scope.launcher = true
+        scope.currentApp = null
+      }
+      scope.openApp = function (id) {
+        var app = scope.phoneApps.find(function (a) { return a.id === id })
+        if (!app) return
+        scope.launcher = false
+        scope.currentApp = app
+        var modes = {taxi: 'taxi', delivery: 'courier', bus: 'bus', trucking: 'trucking'}
+        if (modes[id]) {
+          scope.setTab('orders')
+          if (id === 'bus') scope.busAppView = scope.s && scope.s.bus && scope.s.bus.kind === 'coach' ? 'coaches' : 'routes'
+          if (id === 'trucking') scope.truckingAppView = 'nearby'
+          scope.chooseWorkMode('work', modes[id])
+        } else if (id === 'bank') scope.openPanel('career', 'money', true)
+        else if (id === 'progress') scope.openPanel('career', 'progress', true)
+        else if (id === 'marketplace') { scope.marketplaceView = 'used'; scope.openPanel('garage', null, true); scope.openCars() }
+        else if (id === 'tuning') { scope.openPanel('garage', null, true); scope.gview = 'tuning'; scope.gdo('phoneParts') }
+        else if (id === 'garage' || id === 'companies' || id === 'settings') scope.openPanel(id, null, true)
+        else scope.setTab(id === 'navigation' ? 'map' : id === 'work' ? 'orders' : id)
+      }
       // first frame as it looked last (cargoEarthLook); the dash phone never folds
       scope.min = !scope.dash && !scope.menuOnly && cargoEarthLook.min
       scope.dark = cargoEarthLook.dark
@@ -3603,17 +3839,28 @@ angular.module('beamng.apps')
           if (scope.st) scope.st.update = u
         })
       }
+      var environmentEpoch = 0
+      scope.environmentDo = function (name, value) {
+        var epoch = ++environmentEpoch
+        lua('environmentDo', [name, value], function (r) {
+          if (epoch !== environmentEpoch) return
+          if (!r || r._phoneError) { scope.pageErrors.env = (r && r._phoneError) || 'Environment command failed. Retry.'; return }
+          scope.pageErrors.env = null
+          scope.env = r
+        })
+      }
       var loadingPage = {}
       scope.pageErrors = {}
       function page(fn, field, then) {
         if (destroyed) return
         if (loadingPage[fn] && Date.now() - loadingPage[fn].at < 5000) return
-        var request = {at: Date.now(), settingsEpoch: scope.settingsEpoch}
+        var request = {at: Date.now(), settingsEpoch: scope.settingsEpoch, environmentEpoch: environmentEpoch}
         loadingPage[fn] = request
         lua(fn, [], function (r) {
           if (loadingPage[fn] !== request) return
           delete loadingPage[fn]
           if (field === 'st' && request.settingsEpoch !== scope.settingsEpoch) return
+          if (field === 'env' && request.environmentEpoch !== environmentEpoch) return
           if (!r || r._phoneError) {
             scope.pageErrors[field] = r && r._phoneError ? 'Could not load this page: ' + r._phoneError : 'Page not loaded. Retry.'
             return
@@ -3645,12 +3892,13 @@ angular.module('beamng.apps')
       }
       scope.goHome = function () { scope.gview = 'home'; loadGarage() }
       // The phone keeps what you need while driving (Work, Radio). Everything else opens in the menu window.
-      var PANELS = ['garage', 'home', 'companies', 'career', 'settings']
+      var PANELS = ['garage', 'home', 'companies', 'career', 'settings', 'environment']
       function loadPanel(p) {
         if (p === 'garage') loadGarage()
         if (p === 'career') loadCareer()
         if (p === 'home' || p === 'companies') loadPlaces()
         if (p === 'settings') loadSettings()
+        if (p === 'environment') page('environmentState', 'env')
       }
       function resetAsks() {
         scope.endCompanyAsk = false
@@ -3658,6 +3906,7 @@ angular.module('beamng.apps')
         scope.deliveryAsk = false
       }
       scope.setTab = function (t) {
+        scope.launcher = false
         if (PANELS.indexOf(t) !== -1) { scope.openPanel(t); return }
         if (t !== 'orders' && t !== 'radio' && t !== 'map') return
         showTab(t)
@@ -3748,7 +3997,7 @@ angular.module('beamng.apps')
       scope.panelTitle = function () {
         if (scope.panel === 'settings' && scope.jobsSettingsOpen) return 'Jobs settings'
         if (scope.panel === 'career') return {progress: 'Progress', money: 'Finances', map: 'Delivery map', firm: 'Firm'}[scope.careerView]
-        return {garage: 'Garage', home: 'Home garage', companies: 'Company contracts', settings: 'Settings'}[scope.panel]
+        return {garage: 'Garage', home: 'Home garage', companies: 'Company contracts', settings: 'Settings', environment: 'Environment'}[scope.panel]
       }
       scope.setCareerView = function (view) {
         if (view !== 'progress' && view !== 'money' && view !== 'map' && view !== 'firm') return
@@ -4104,7 +4353,13 @@ angular.module('beamng.apps')
       ;(scope.dash ? ['.cehq'] : ['.cem', '.cehq', '.cem-pad']).forEach(function (sel) {
         var overlay = element && element[0] && element[0].querySelector && element[0].querySelector(sel)
         if (!overlay || typeof document === 'undefined' || !document.body) return
+        var phoneHost = overlay.parentNode
         document.body.appendChild(overlay)
+        if (sel === '.cem') {
+          scope.$watch('phonePanel()', function (inPhone) {
+            ;(inPhone ? phoneHost : document.body).appendChild(overlay)
+          })
+        }
         movedOut.push(overlay)
         scope.$on('$destroy', function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay) })
       })

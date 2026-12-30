@@ -4,9 +4,14 @@ Nukopijuok visą žemiau esantį tekstą į OpenCode, kuris veikia tavo kompiute
 
 ---
 
-Įdiek Cargo Earth Co-op modifikaciją šiame kompiuteryje. Šis promptas yra aplanke `CargoEarthCoop-Host` – jame jau yra
-visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip`,
+Įdiek Cargo Earth Co-op modifikaciją šiame kompiuteryje. Šis promptas yra aplanke `CargoEarthCoop-0.15.0-coop.3` – jame jau yra
+visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/Client/cargo_earth_coop_0.15.0-coop.3.zip`,
 `INSTALIAVIMAS-LT.md`, `ACCEPTANCE.md`, `README.md`, `LICENSE`). Naudokis jais, nieko nesiųsk ir neištrink svetimų failų.
+
+Tai bandomasis pre-release: įdiek tik šį vietinį paketą, nepakeisk jo senu
+`releases/latest` leidimu. Gyvas dviejų klientų testas dar neatliktas. Net jei
+įdiegta versija irgi `.3`, palygink failų SHA-256. Išsaugok `state.json`, karjeras
+ir atsargines kopijas; serverį bei klientus atnaujink kartu.
 
 ## Ką padaryti
 
@@ -18,7 +23,7 @@ visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/C
    atsarginį aplanką. Nepaliestk kitų serverio pluginų ir BeamNG.Earth serverio paketo.
 3. **Įdiek serverio pusę**: nukopijuok iš šio aplanko:
    - `Resources/Server/CargoEarthCoop/main.lua` → `<BeamMP serveris>/Resources/Server/CargoEarthCoop/main.lua`
-   - `Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip` → `<BeamMP serveris>/Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip`
+    - `Resources/Client/cargo_earth_coop_0.15.0-coop.3.zip` → `<BeamMP serveris>/Resources/Client/cargo_earth_coop_0.15.0-coop.3.zip`
    - sukurk `<BeamMP serveris>/Resources/Server/CargoEarthCoop/data/` (jei nėra).
    Patikrink, kad `<BeamMP serveris>/Resources/Server/` jau turi BeamNG.Earth serverio pluginą; jei jo nėra – nebandyk
    jo įdiegti savavališkai, tik pranešk man.
@@ -36,14 +41,17 @@ visi reikalingi failai (`Resources/Server/CargoEarthCoop/main.lua`, `Resources/C
 7. Jei randi BeamNG vartotojo aplanką (`%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\current\mods` arba
    `Documents\BeamNG.drive\...\mods`) ir jame yra originalus `cargo_earth*.zip` ar išpakuotas `cargo_earth` modas:
    - daryk tų failų atsarginę kopiją ir **pašalink / išjunk originalą** (kad nesikrautų abu),
-   - įdėk `Resources/Client/cargo_earth_coop_0.15.0-coop.2.zip` į tą `mods` aplanką,
+    - įdėk `Resources/Client/cargo_earth_coop_0.15.0-coop.3.zip` į tą `mods` aplanką,
    - patikrink, ar įdiegtas Cargo Earth helper (per `CargoEarthSetup` arba atskirai) – jei ne, tik pranešk, neįdiek
      savavališkai.
 8. Nepaleisk BeamNG iš naujo be mano sutikimo; tiesiog pasakyk, kad reikia visiškai restartuoti BeamNG.
 
 ## Automatiniai atnaujinimai (GitHub repo `topofarasakatower/cargo-earth-coop`)
 
-9. Šalia yra `host-updater.py`, `host-updater.example.json`, `UPDATES.md`. Įjunk auto-atnaujinimus:
+9. Šis pre-release automatiškai neatnaujinamas. Nesukurk scheduled task ir nepaleisk
+   updaterio diegimo vien dėl šio prompto. Jei atskirai paprašau įjungti būsimų
+   stabilių leidimų auto-atnaujinimus, šalia yra `host-updater.py`,
+   `host-updater.example.json`, `UPDATES.md`; tuomet:
    - sukurk `%LOCALAPPDATA%\CargoEarth\coop-updater\`, nukopijuok ten `host-updater.py`;
    - sukurk `updater.json` pagal `host-updater.example.json`: `server_dir` = rastas BeamMP serverio aplankas,
      `repo` = `topofarasakatower/cargo-earth-coop`, `restart_command` palik tuščią (arba įrašyk serverio restarto

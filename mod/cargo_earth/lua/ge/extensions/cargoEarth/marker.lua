@@ -506,18 +506,32 @@ end
 -- within RING_RANGE of the car. Fainter outside, brighter when the car is inside.
 local areas = {}
 
-local function drawArea(p, key, g, radius, label, now)
-  if not (p.lat and p.lon and g) or jobs.km(p.lat, p.lon, g[1], g[2]) * 1000 > RING_RANGE + radius then return end
-  local x, y = earth.worldXY(p, g)
-  if not (x and p.z) then return end
+local function areaPosition(p, key, g, radius, now, project)
   local cache = areas[key]
   if not (cache and matches(cache, g, p) and cache.radius == radius) then
     cache = newCache(g, p)
     cache.radius = radius
     areas[key] = cache
   end
+  local x, y, roadZ = earth.worldXY(p, g)
+  if project then x, y, roadZ = yardPosition(cache, p, { g = g }, now) end
+  if x and p.z then return x, y, roadZ, cache end
+end
+
+function M.areaDistance(p, key, g, radius, now, project)
+  if not (p and p.x and p.y and p.lat and p.lon and g) then return nil end
+  if jobs.km(p.lat, p.lon, g[1], g[2]) * 1000 > M.YARD_FIND_M then return nil end
+  local x, y = areaPosition(p, key, g, radius, now, project)
+  if x then return distance(x, y, p) end
+end
+
+local function drawArea(p, key, g, radius, label, now, project)
+  local maxDistance = RING_RANGE + radius + (project and M.YARD_SEARCH_M or 0)
+  if not (p.lat and p.lon and g) or jobs.km(p.lat, p.lon, g[1], g[2]) * 1000 > maxDistance then return end
+  local x, y, roadZ, cache = areaPosition(p, key, g, radius, now, project)
+  if not x then return end
   local inside = distance(x, y, p) <= radius
-  drawRing(cache, p, x, y, nil, radius, COLORS.area, inside, now)
+  drawRing(cache, p, x, y, roadZ, radius, COLORS.area, inside, now)
   local z = cache.outer and cache.outer[1] and cache.outer[1].z
   if z and label then
     local c = COLORS.area
@@ -526,9 +540,9 @@ local function drawArea(p, key, g, radius, label, now)
   end
 end
 
-function M.drawArea(p, key, g, radius, label, now)
+function M.drawArea(p, key, g, radius, label, now, project)
   if not (p and debugDrawer and vec3 and ColorF) then return end
-  local ok, err = pcall(drawArea, p, key, g, radius, label, now)
+  local ok, err = pcall(drawArea, p, key, g, radius, label, now, project)
   if not ok and not warned[tostring(err)] then
     warned[tostring(err)] = true
     if log then log('W', 'cargoEarth', 'area marker draw failed: ' .. tostring(err)) end
